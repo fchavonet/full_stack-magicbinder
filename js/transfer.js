@@ -1,15 +1,12 @@
-import { getInventory, getQuantity } from "./inventory.js";
+import {
+  getInventory,
+  getQuantity,
+  isObject,
+  checkStorage,
+  validateInventory
+} from "./inventory.js";
 
 const EXPORT_VERSION = 1;
-
-const VALID_FINISHES = [
-  "nonfoil",
-  "foil",
-  "etched"
-];
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function getCurrentDate() {
   return new Date().toISOString().slice(0, 10);
@@ -32,42 +29,6 @@ function downloadFile(content, filename, type) {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 1000);
-}
-
-function isObject(value) {
-  return value !== null &&
-    typeof value === "object" &&
-    !Array.isArray(value);
-}
-
-function validateInventory(inventory) {
-  if (!isObject(inventory)) {
-    throw new Error("Invalid inventory format.");
-  }
-
-  for (const [cardId, finishes] of Object.entries(inventory)) {
-    if (!UUID_PATTERN.test(cardId)) {
-      throw new Error("Invalid card identifier.");
-    }
-
-    if (!isObject(finishes)) {
-      throw new Error("Invalid card finishes.");
-    }
-
-    if (Object.keys(finishes).length === 0) {
-      throw new Error("Missing card finishes.");
-    }
-
-    for (const [finish, quantity] of Object.entries(finishes)) {
-      if (!VALID_FINISHES.includes(finish)) {
-        throw new Error(`Invalid finish: ${finish}`);
-      }
-
-      if (!Number.isSafeInteger(quantity) || quantity <= 0) {
-        throw new Error("Invalid card quantity.");
-      }
-    }
-  }
 }
 
 export function exportJSON() {
@@ -122,6 +83,8 @@ function escapeCSV(value) {
 }
 
 export function exportCSV(collection, cards) {
+  checkStorage();
+  
   const rows = [
     [
       "Scryfall ID",

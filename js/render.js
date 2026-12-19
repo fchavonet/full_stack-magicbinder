@@ -129,7 +129,7 @@ function createQuantityControls(card) {
       } catch (error) {
         console.error("Unable to update inventory.", error);
 
-        alert("Unable to save your inventory.");
+        alert(error.message);
       }
     }
 

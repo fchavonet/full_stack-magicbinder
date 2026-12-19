@@ -1,23 +1,97 @@
 const STORAGE_KEY = "magicbinder_inventory";
 
-const inventory = loadInventory();
+const VALID_FINISHES = [
+  "nonfoil",
+  "foil",
+  "etched"
+];
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+let snapshot;
+let inventory = loadInventory();
+
+export function isObject(value) {
+  return value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value);
+}
+
+export function validateInventory(data) {
+  if (!isObject(data)) {
+    throw new Error("Invalid inventory format.");
+  }
+
+  for (const [cardId, finishes] of Object.entries(data)) {
+    if (!UUID_PATTERN.test(cardId)) {
+      throw new Error("Invalid card identifier.");
+    }
+
+    if (!isObject(finishes)) {
+      throw new Error("Invalid card finishes.");
+    }
+
+    if (Object.keys(finishes).length === 0) {
+      throw new Error("Missing card finishes.");
+    }
+
+    for (const [finish, quantity] of Object.entries(finishes)) {
+      if (!VALID_FINISHES.includes(finish)) {
+        throw new Error(`Invalid finish: ${finish}`);
+      }
+
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+        throw new Error("Invalid card quantity.");
+      }
+    }
+  }
+}
 
 function loadInventory() {
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const raw = localStorage.getItem(STORAGE_KEY);
 
-    if (data && typeof data === "object" && !Array.isArray(data)) {
-      return data;
+    let data = {};
+
+    if (raw !== null) {
+      data = JSON.parse(raw);
+
+      validateInventory(data);
     }
+
+    snapshot = raw;
+
+    return data;
   } catch (error) {
     console.error("Unable to load inventory.", error);
-  }
 
-  return {};
+    return {};
+  }
 }
 
-function saveInventory() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
+export function checkStorage() {
+  if (snapshot === undefined) {
+    throw new Error(
+      "Unable to read the saved inventory. Changes are blocked."
+    );
+  }
+
+  if (localStorage.getItem(STORAGE_KEY) !== snapshot) {
+    throw new Error(
+      "Inventory changed in another tab. Reload before continuing."
+    );
+  }
+}
+
+function saveInventory(data = inventory) {
+  checkStorage();
+
+  const raw = JSON.stringify(data);
+
+  localStorage.setItem(STORAGE_KEY, raw);
+
+  snapshot = raw;
 }
 
 export function getQuantity(cardId, finish = null) {
@@ -96,20 +170,17 @@ export function updateQuantity(card, finish, change) {
 }
 
 export function getInventory() {
+  checkStorage();
+
   return structuredClone(inventory);
 }
 
 export function replaceInventory(data) {
+  validateInventory(data);
+
   const replacement = structuredClone(data);
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(replacement)
-  );
+  saveInventory(replacement);
 
-  for (const cardId of Object.keys(inventory)) {
-    delete inventory[cardId];
-  }
-
-  Object.assign(inventory, replacement);
+  inventory = replacement;
 }
