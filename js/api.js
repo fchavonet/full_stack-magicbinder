@@ -7,9 +7,35 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
+export async function fetchSets() {
+  const response = await fetch(`${API_URL}/sets`);
+
+  if (!response.ok) {
+    throw new Error(`Scryfall API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  return data.data;
+}
+
+function getCollectionSets(collection, sets) {
+  return sets.filter(set => {
+    return set.name.startsWith(collection.name) &&
+      !set.digital;
+  });
+}
+
 export async function fetchCollectionCards(collection) {
-  const setQuery = collection.sets
-    .map(set => `set:${set}`)
+  const sets = await fetchSets();
+  const collectionSets = getCollectionSets(collection, sets);
+
+  if (collectionSets.length === 0) {
+    throw new Error(`No sets found for ${collection.name}.`);
+  }
+
+  const setQuery = collectionSets
+    .map(set => `set:${set.code}`)
     .join(" or ");
 
   const params = new URLSearchParams({
@@ -22,6 +48,8 @@ export async function fetchCollectionCards(collection) {
   let url = `${API_URL}/cards/search?${params}`;
 
   const cards = [];
+
+  await delay(REQUEST_DELAY);
 
   while (url) {
     const response = await fetch(url);
@@ -44,18 +72,6 @@ export async function fetchCollectionCards(collection) {
   }
 
   return cards;
-}
-
-export async function fetchSets() {
-  const response = await fetch(`${API_URL}/sets`);
-
-  if (!response.ok) {
-    throw new Error(`Scryfall API error: ${response.status}`);
-  }
-
-  const data = await response.json();
-
-  return data.data;
 }
 
 export async function getCollectionCards(collection) {
