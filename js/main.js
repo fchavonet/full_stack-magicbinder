@@ -1,16 +1,24 @@
 import { COLLECTIONS } from "./collections.js";
 import { getCollectionCards } from "./api.js";
+import { getCollectionStatistics } from "./statistics.js";
 
 import {
   renderCollections,
   renderActiveCollection,
   renderCollectionStatus,
-  renderCards
+  renderCards,
+  renderStatistics
 } from "./render.js";
 
 let activeCollection = null;
 let activeCards = [];
 let requestId = 0;
+
+function updateStatistics() {
+  const statistics = getCollectionStatistics(activeCards);
+
+  renderStatistics(statistics);
+}
 
 async function selectCollection(collection) {
   const currentRequestId = ++requestId;
@@ -21,6 +29,7 @@ async function selectCollection(collection) {
   renderActiveCollection(activeCollection);
   renderCollectionStatus("Loading cards...");
   renderCards(activeCards);
+  updateStatistics();
 
   try {
     const cards = await getCollectionCards(activeCollection);
@@ -33,6 +42,7 @@ async function selectCollection(collection) {
 
     renderCollectionStatus(`${activeCards.length} cards loaded.`);
     renderCards(activeCards);
+    updateStatistics();
   } catch (error) {
     if (currentRequestId !== requestId) {
       return;
@@ -46,6 +56,8 @@ async function selectCollection(collection) {
 
 function initialize() {
   renderCollections(COLLECTIONS, selectCollection);
+
+  document.addEventListener("inventory-updated", updateStatistics);
 
   if (COLLECTIONS.length > 0) {
     selectCollection(COLLECTIONS[0]);

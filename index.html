@@ -27,7 +27,41 @@
             <p id="collection-status" role="status"></p>
         </section>
 
-         <ul id="cards"></ul>
+        <section>
+            <h2>Collection statistics</h2>
+
+            <h3>Collection completion</h3>
+
+            <progress id="collection-progress" value="0" max="100"></progress>
+
+            <span id="collection-percentage">0%</span>
+
+            <ul>
+                <li>Total cards: <span id="total-cards">0</span></li>
+                <li>Owned cards: <span id="owned-cards">0</span></li>
+                <li>Missing cards: <span id="missing-cards">0</span></li>
+                <li>Total copies: <span id="total-copies">0</span></li>
+                <li>Duplicates: <span id="duplicates">0</span></li>
+            </ul>
+
+            <h3>Master collection completion</h3>
+
+            <progress id="master-progress" value="0" max="100"></progress>
+
+            <span id="master-percentage">0%</span>
+
+            <ul>
+                <li>Total variants: <span id="total-variants">0</span></li>
+                <li>Owned variants: <span id="owned-variants">0</span></li>
+                <li>Missing variants: <span id="missing-variants">0</span></li>
+            </ul>
+
+            <h3>Finishes</h3>
+
+            <ul id="finish-statistics"></ul>
+        </section>
+
+        <ul id="cards"></ul>
     </main>
 
     <!-- FOOTER -->

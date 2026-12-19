@@ -115,6 +115,8 @@ function createQuantityControls(card) {
       try {
         updateQuantity(card, finish, change);
         updateControls();
+
+        document.dispatchEvent(new CustomEvent("inventory-updated"));
       } catch (error) {
         console.error("Unable to update inventory.", error);
 
@@ -212,4 +214,57 @@ export function renderCards(cards) {
   }
 
   container.replaceChildren(fragment);
+}
+
+export function renderStatistics(statistics) {
+  document.getElementById("total-cards").textContent =
+    statistics.totalCards;
+
+  document.getElementById("owned-cards").textContent =
+    statistics.ownedCards;
+
+  document.getElementById("missing-cards").textContent =
+    statistics.missingCards;
+
+  document.getElementById("total-copies").textContent =
+    statistics.totalCopies;
+
+  document.getElementById("duplicates").textContent =
+    statistics.duplicates;
+
+  document.getElementById("total-variants").textContent =
+    statistics.totalVariants;
+
+  document.getElementById("owned-variants").textContent =
+    statistics.ownedVariants;
+
+  document.getElementById("missing-variants").textContent =
+    statistics.missingVariants;
+
+  document.getElementById("collection-progress").value =
+    statistics.completion;
+
+  document.getElementById("collection-percentage").textContent =
+    `${statistics.completion}%`;
+
+  document.getElementById("master-progress").value =
+    statistics.masterCompletion;
+
+  document.getElementById("master-percentage").textContent =
+    `${statistics.masterCompletion}%`;
+
+  const container = document.getElementById("finish-statistics");
+
+  container.replaceChildren();
+
+  for (const [finish, data] of Object.entries(statistics.finishes)) {
+    const item = document.createElement("li");
+
+    const label = FINISH_LABELS[finish] || finish;
+
+    item.textContent =
+      `${label}: ${data.owned}/${data.total} (${data.copies} copies)`;
+
+    container.appendChild(item);
+  }
 }

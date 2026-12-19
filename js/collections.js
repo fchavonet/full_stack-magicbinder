@@ -8,3 +8,4 @@ export const COLLECTIONS = [
     name: "Teenage Mutant Ninja Turtles"
   }
 ];
+
