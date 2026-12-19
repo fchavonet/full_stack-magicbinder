@@ -2,14 +2,12 @@ import { getCachedCollection, cacheCollection } from "./cache.js";
 
 const API_URL = "https://api.scryfall.com";
 const REQUEST_DELAY = 150;
-const SETS_DURATION = 24 * 60 * 60 * 1000;
 
 const pending = new Map();
 
 let queue = Promise.resolve();
-let sets = [];
-let setsExpireAt = 0;
 
+// SHARE PENDING REQUESTS
 function shareRequest(key, load) {
   if (!pending.has(key)) {
     const task = Promise.resolve()
@@ -22,6 +20,7 @@ function shareRequest(key, load) {
   return pending.get(key);
 }
 
+// API REQUEST
 function request(url) {
   const task = queue.then(async () => {
     const response = await fetch(url, {
@@ -52,29 +51,9 @@ function request(url) {
   return task;
 }
 
-export function fetchSets() {
-  return shareRequest("sets", async () => {
-    if (Date.now() >= setsExpireAt) {
-      const page = await request(`${API_URL}/sets`);
-
-      sets = page.data;
-      setsExpireAt = Date.now() + SETS_DURATION;
-    }
-
-    return sets;
-  });
-}
-
+// FETCH COLLECTION CARDS
 export async function fetchCollectionCards(collection) {
-  const allSets = await fetchSets();
-
-  const codes = allSets
-    .filter(set => !set.digital && set.name.startsWith(collection.name))
-    .map(set => `set:${set.code}`);
-
-  if (!codes.length) {
-    throw new Error(`No sets found for ${collection.name}.`);
-  }
+  const codes = collection.sets.map(code => `set:${code}`);
 
   const params = new URLSearchParams({
     q: `(${codes.join(" or ")}) lang:en game:paper include:extras`,
@@ -106,6 +85,7 @@ export async function fetchCollectionCards(collection) {
   return cards;
 }
 
+// GET COLLECTION CARDS
 export function getCollectionCards(collection) {
   return shareRequest(`cards:${collection.id}`, async () => {
     try {
@@ -130,6 +110,7 @@ export function getCollectionCards(collection) {
   });
 }
 
+// LOAD COLLECTION FOR DISPLAY
 export async function loadCollectionForDisplay(collection) {
   try {
     const cards = await getCollectionCards(collection);

@@ -21,11 +21,13 @@ const quantityUpdates = new WeakMap();
 let inventoryEditable = false;
 let onQuantityChange = null;
 
+// INVENTORY CONTROLS
 export function configureInventoryControls(editable, callback = null) {
   inventoryEditable = editable;
   onQuantityChange = callback;
 }
 
+// COLLECTION NAVIGATION
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
 
@@ -38,7 +40,7 @@ export function renderCollections(collections, onSelect) {
     button.textContent = collection.name;
     button.dataset.collectionId = collection.id;
 
-    button.className = "-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 border-transparent py-4 text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-950 aria-pressed:border-zinc-950 aria-pressed:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-pressed:border-white dark:aria-pressed:text-white";
+    button.className = "-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 border-transparent py-4 text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-950 aria-pressed:border-zinc-950 aria-pressed:text-zinc-950 focus-visible:outline-2 focus-visible:outline-zinc-400";
 
     button.setAttribute("aria-pressed", "false");
 
@@ -50,6 +52,7 @@ export function renderCollections(collections, onSelect) {
   }
 }
 
+// ACTIVE COLLECTION
 export function renderActiveCollection(collection) {
   const buttons = document.querySelectorAll("#collections button");
 
@@ -63,10 +66,12 @@ export function renderActiveCollection(collection) {
     collection.name;
 }
 
+// COLLECTION STATUS
 export function renderCollectionStatus(message) {
   document.getElementById("collection-status").textContent = message;
 }
 
+// CARD IMAGES
 function getCardImages(card) {
   const images = [];
 
@@ -89,6 +94,7 @@ function getCardImages(card) {
   return images;
 }
 
+// QUANTITY CONTROLS
 function createQuantityControls(card) {
   const container = document.createElement("div");
 
@@ -113,14 +119,14 @@ function createQuantityControls(card) {
     controls.className = "flex flex-wrap items-center justify-between gap-2";
 
     label.textContent = finishLabel;
-    label.className = "text-xs text-zinc-500 dark:text-zinc-400";
+    label.className = "text-xs text-zinc-500";
 
-    stepper.className = "flex shrink-0 items-center overflow-hidden rounded-md border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
+    stepper.className = "flex shrink-0 items-center overflow-hidden rounded-md border border-zinc-200 bg-white";
 
     decreaseButton.type = "button";
     decreaseButton.textContent = "−";
 
-    decreaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800";
+    decreaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30";
 
     decreaseButton.setAttribute(
       "aria-label",
@@ -130,7 +136,7 @@ function createQuantityControls(card) {
     increaseButton.type = "button";
     increaseButton.textContent = "+";
 
-    increaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800";
+    increaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30";
 
     increaseButton.setAttribute(
       "aria-label",
@@ -218,6 +224,7 @@ function createQuantityControls(card) {
   return container;
 }
 
+// CARD ELEMENT
 function createCardElement(card) {
   const item = document.createElement("li");
   const article = document.createElement("article");
@@ -234,7 +241,7 @@ function createCardElement(card) {
 
   title.className = "mt-3 truncate text-sm font-medium";
 
-  metadata.className = "mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400";
+  metadata.className = "mt-1 truncate text-xs text-zinc-500";
 
   if (card.layout === "art_series") {
     title.textContent = card.card_faces?.[0]?.name || card.name;
@@ -293,7 +300,7 @@ function createCardElement(card) {
   } else {
     const icon = document.createElement("i");
 
-    imageContainer.className = "flex aspect-[244/340] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900";
+    imageContainer.className = "flex aspect-[244/340] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-400";
 
     icon.className = "bi bi-image text-2xl";
     icon.setAttribute("aria-hidden", "true");
@@ -327,6 +334,7 @@ function createCardElement(card) {
   return item;
 }
 
+// CACHED CARD ELEMENT
 function getCardElement(card) {
   if (!cardElements.has(card)) {
     cardElements.set(card, createCardElement(card));
@@ -340,6 +348,7 @@ function getCardElement(card) {
   return item;
 }
 
+// CARDS
 export function renderCards(cards) {
   const container = document.getElementById("cards");
   const items = cards.map(getCardElement);
@@ -383,6 +392,7 @@ export function renderCards(cards) {
   }
 }
 
+// COLLECTION STATISTICS
 export function renderStatistics(statistics) {
   document.getElementById("total-cards").textContent =
     statistics.totalCards;
@@ -433,7 +443,7 @@ export function renderStatistics(statistics) {
 
     label.textContent = FINISH_LABELS[finish] || finish;
 
-    value.className = "font-medium tabular-nums text-zinc-950 dark:text-white";
+    value.className = "font-medium tabular-nums text-zinc-950";
 
     value.textContent =
       `${data.owned}/${data.total} (${data.copies} copies)`;
@@ -444,6 +454,7 @@ export function renderStatistics(statistics) {
   }
 }
 
+// RESULTS COUNT
 export function renderResultsCount(count) {
   const container = document.getElementById("results-count");
 
@@ -456,6 +467,7 @@ export function renderResultsCount(count) {
   }
 }
 
+// FILTER OPTIONS
 function renderFilterOptions(id, defaultLabel, options) {
   const select = document.getElementById(id);
 
@@ -468,6 +480,7 @@ function renderFilterOptions(id, defaultLabel, options) {
   }
 }
 
+// FILTERS
 export function renderFilters(cards) {
   const sets = new Map();
   const rarities = new Map();
@@ -523,6 +536,7 @@ export function renderFilters(cards) {
   );
 }
 
+// INVENTORY STATUS
 export function renderInventoryStatus(message) {
   document.getElementById("inventory-status").textContent = message;
 }
