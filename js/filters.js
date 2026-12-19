@@ -38,21 +38,13 @@ function getCardColors(card) {
     return card.colors;
   }
 
-  if (card.card_faces) {
-    const colors = new Set();
+  const faces = card.card_faces || [];
 
-    for (const face of card.card_faces) {
-      if (face.colors) {
-        for (const color of face.colors) {
-          colors.add(color);
-        }
-      }
-    }
-
-    return [...colors];
+  if (!faces.length || !faces.every(face => Array.isArray(face.colors))) {
+    return null;
   }
 
-  return [];
+  return [...new Set(faces.flatMap(face => face.colors))];
 }
 
 export function filterCards(cards, filters) {
@@ -88,6 +80,10 @@ export function filterCards(cards, filters) {
 
     if (filters.color) {
       const colors = getCardColors(card);
+
+      if (colors === null) {
+        return false;
+      }
 
       if (filters.color === "colorless") {
         return colors.length === 0;

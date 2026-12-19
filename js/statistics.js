@@ -9,7 +9,7 @@ function calculatePercentage(value, total) {
     return 0;
   }
 
-  return Math.floor((value / total) * 10000) / 100;
+  return Math.floor((value * 10000) / total) / 100;
 }
 
 export function getCollectionStatistics(cards) {

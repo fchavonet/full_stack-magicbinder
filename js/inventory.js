@@ -131,7 +131,7 @@ export function getDuplicates(cardId, finish = null) {
 }
 
 export function updateQuantity(card, finish, change) {
-  if (!card.finishes.includes(finish)) {
+  if (!VALID_FINISHES.includes(finish) || !card.finishes.includes(finish)) {
     throw new Error(`Invalid finish: ${finish}`);
   }
 
