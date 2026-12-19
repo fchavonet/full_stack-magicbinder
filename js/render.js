@@ -1,5 +1,11 @@
 import { getQuantity, updateQuantity } from "./inventory.js";
 
+const FINISH_LABELS = {
+  nonfoil: "Non-Foil",
+  foil: "Foil",
+  etched: "Etched Foil"
+};
+
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
 
@@ -64,55 +70,77 @@ function getCardImages(card) {
 
 function createQuantityControls(card) {
   const container = document.createElement("div");
-  const decreaseButton = document.createElement("button");
-  const quantity = document.createElement("output");
-  const increaseButton = document.createElement("button");
 
-  decreaseButton.type = "button";
-  decreaseButton.textContent = "-";
-  decreaseButton.setAttribute(
-    "aria-label",
-    `Decrease quantity of ${card.name}`
-  );
+  for (const finish of card.finishes) {
+    const controls = document.createElement("div");
+    const label = document.createElement("span");
+    const decreaseButton = document.createElement("button");
+    const quantity = document.createElement("output");
+    const increaseButton = document.createElement("button");
 
-  increaseButton.type = "button";
-  increaseButton.textContent = "+";
-  increaseButton.setAttribute(
-    "aria-label",
-    `Increase quantity of ${card.name}`
-  );
+    const finishLabel = FINISH_LABELS[finish] || finish;
 
-  quantity.setAttribute("aria-live", "polite");
+    controls.dataset.finish = finish;
 
-  function updateControls() {
-    const currentQuantity = getQuantity(card.id);
+    label.textContent = finishLabel;
 
-    quantity.value = currentQuantity;
-    decreaseButton.disabled = currentQuantity === 0;
-  }
+    decreaseButton.type = "button";
+    decreaseButton.textContent = "-";
+    decreaseButton.setAttribute(
+      "aria-label",
+      `Decrease ${finishLabel} quantity of ${card.name}`
+    );
 
-  function handleQuantityChange(change) {
-    try {
-      updateQuantity(card, change);
-      updateControls();
-    } catch (error) {
-      console.error("Unable to update inventory.", error);
+    increaseButton.type = "button";
+    increaseButton.textContent = "+";
+    increaseButton.setAttribute(
+      "aria-label",
+      `Increase ${finishLabel} quantity of ${card.name}`
+    );
 
-      alert("Unable to save your inventory.");
+    quantity.setAttribute("aria-live", "polite");
+    quantity.setAttribute(
+      "aria-label",
+      `${finishLabel} quantity of ${card.name}`
+    );
+
+    function updateControls() {
+      const currentQuantity = getQuantity(card.id, finish);
+
+      quantity.value = currentQuantity;
+      decreaseButton.disabled = currentQuantity === 0;
     }
+
+    function handleQuantityChange(change) {
+      try {
+        updateQuantity(card, finish, change);
+        updateControls();
+      } catch (error) {
+        console.error("Unable to update inventory.", error);
+
+        alert("Unable to save your inventory.");
+      }
+    }
+
+    decreaseButton.addEventListener("click", () => {
+      handleQuantityChange(-1);
+    });
+
+    increaseButton.addEventListener("click", () => {
+      handleQuantityChange(1);
+    });
+
+    updateControls();
+
+    controls.append(
+      label,
+      decreaseButton,
+      quantity,
+      increaseButton
+    );
+
+    container.appendChild(controls);
   }
-
-  decreaseButton.addEventListener("click", () => {
-    handleQuantityChange(-1);
-  });
-
-  increaseButton.addEventListener("click", () => {
-    handleQuantityChange(1);
-  });
-
-  updateControls();
-
-  container.append(decreaseButton, quantity, increaseButton);
 
   return container;
 }

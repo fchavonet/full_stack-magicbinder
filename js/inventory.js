@@ -20,19 +20,15 @@ function saveInventory() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(inventory));
 }
 
-function getDefaultFinish(card) {
-  if (card.finishes.includes("nonfoil")) {
-    return "nonfoil";
-  }
-
-  return card.finishes[0];
-}
-
-export function getQuantity(cardId) {
+export function getQuantity(cardId, finish = null) {
   const finishes = inventory[cardId];
 
   if (!finishes) {
     return 0;
+  }
+
+  if (finish !== null) {
+    return finishes[finish] || 0;
   }
 
   return Object.values(finishes).reduce((total, quantity) => {
@@ -40,19 +36,34 @@ export function getQuantity(cardId) {
   }, 0);
 }
 
-export function isOwned(cardId) {
-  return getQuantity(cardId) > 0;
+export function isOwned(cardId, finish = null) {
+  return getQuantity(cardId, finish) > 0;
 }
 
-export function getDuplicates(cardId) {
-  return Math.max(0, getQuantity(cardId) - 1);
+export function getDuplicates(cardId, finish = null) {
+  if (finish !== null) {
+    return Math.max(0, getQuantity(cardId, finish) - 1);
+  }
+
+  const finishes = inventory[cardId];
+
+  if (!finishes) {
+    return 0;
+  }
+
+  return Object.values(finishes).reduce((total, quantity) => {
+    return total + Math.max(0, quantity - 1);
+  }, 0);
 }
 
-export function updateQuantity(card, change) {
-  const finish = getDefaultFinish(card);
+export function updateQuantity(card, finish, change) {
+  if (!card.finishes.includes(finish)) {
+    throw new Error(`Invalid finish: ${finish}`);
+  }
+
   const previous = inventory[card.id];
-
   const finishes = { ...previous };
+
   const quantity = (finishes[finish] || 0) + change;
 
   if (!Number.isSafeInteger(quantity) || quantity < 0) {
