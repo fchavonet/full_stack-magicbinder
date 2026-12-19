@@ -1,3 +1,5 @@
+import { getCachedCollection, cacheCollection } from "./cache.js";
+
 const API_URL = "https://api.scryfall.com";
 const REQUEST_DELAY = 150;
 
@@ -54,4 +56,30 @@ export async function fetchSets() {
   const data = await response.json();
 
   return data.data;
+}
+
+export async function getCollectionCards(collection) {
+  try {
+    const cachedCards = await getCachedCollection(collection.id);
+
+    if (cachedCards !== null) {
+      console.log(`${collection.name}: loaded from cache.`);
+
+      return cachedCards;
+    }
+  } catch (error) {
+    console.warn("Unable to read cache.", error);
+  }
+
+  const cards = await fetchCollectionCards(collection);
+
+  try {
+    await cacheCollection(collection.id, cards);
+  } catch (error) {
+    console.warn("Unable to write cache.", error);
+  }
+
+  console.log(`${collection.name}: loaded from Scryfall.`);
+
+  return cards;
 }
