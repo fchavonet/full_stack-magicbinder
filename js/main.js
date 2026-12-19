@@ -5,6 +5,7 @@ import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
 import { replaceInventory } from "./inventory.js";
 import { exportJSON, importJSON, exportCSV } from "./transfer.js";
+import { signIn, signOut, onAuthStateChange } from "./auth.js";
 
 import {
   renderCollections,
@@ -34,6 +35,11 @@ const importJSONButton = document.getElementById("import-json");
 const importFile = document.getElementById("import-file");
 const exportCSVButton = document.getElementById("export-csv");
 
+const authUser = document.getElementById("auth-user");
+const signInButton = document.getElementById("sign-in");
+const signOutButton = document.getElementById("sign-out");
+const authStatus = document.getElementById("auth-status");
+
 const filterControls = [
   ownershipFilter,
   setFilter,
@@ -46,6 +52,59 @@ let activeCollection = null;
 let activeCards = [];
 let requestId = 0;
 let searchTimer;
+
+async function handleSignIn() {
+  authStatus.textContent = "";
+  signInButton.disabled = true;
+
+  try {
+    await signIn();
+  } catch (error) {
+    console.error(error);
+
+    authStatus.textContent = "Unable to sign in with Google.";
+    signInButton.disabled = false;
+  }
+}
+
+async function handleSignOut() {
+  authStatus.textContent = "";
+  signOutButton.disabled = true;
+
+  try {
+    await signOut();
+  } catch (error) {
+    console.error(error);
+
+    authStatus.textContent = "Unable to sign out.";
+  } finally {
+    signOutButton.disabled = false;
+  }
+}
+
+function handleAuthStateChange(event, session) {
+  signInButton.disabled = false;
+  signOutButton.disabled = false;
+
+  if (session) {
+    authUser.textContent = session.user.email || "";
+    authUser.hidden = false;
+    signInButton.hidden = true;
+    signOutButton.hidden = false;
+  } else {
+    authUser.textContent = "";
+    authUser.hidden = true;
+    signInButton.hidden = false;
+    signOutButton.hidden = true;
+  }
+}
+
+function initializeAuth() {
+  signInButton.addEventListener("click", handleSignIn);
+  signOutButton.addEventListener("click", handleSignOut);
+
+  onAuthStateChange(handleAuthStateChange);
+}
 
 function handleSearch() {
   clearTimeout(searchTimer);
@@ -170,6 +229,8 @@ async function handleImportJSON() {
     return;
   }
 
+  importJSONButton.disabled = true;
+
   try {
     const inventory = await importJSON(file);
     const totalCards = Object.keys(inventory).length;
@@ -201,8 +262,10 @@ async function handleImportJSON() {
     renderInventoryStatus(error.message);
   } finally {
     importFile.value = "";
+    importJSONButton.disabled = false;
   }
 }
+
 async function selectCollection(collection) {
   const currentRequestId = ++requestId;
 
@@ -256,6 +319,10 @@ async function selectCollection(collection) {
 }
 
 function initialize() {
+  initializeAuth();
+
+  setFiltersDisabled(true);
+
   renderCollections(COLLECTIONS, selectCollection);
 
   document.addEventListener(
@@ -283,7 +350,6 @@ function initialize() {
   });
 
   exportJSONButton.addEventListener("click", handleExportJSON);
-
   exportCSVButton.addEventListener("click", handleExportCSV);
 
   importJSONButton.addEventListener("click", () => {
