@@ -1,3 +1,6 @@
+import { COLLECTIONS } from "./collections.js";
+import { getCollectionCards } from "./api.js";
+
 import {
   getInventory,
   getQuantity,
@@ -48,6 +51,51 @@ export function exportJSON() {
   );
 }
 
+async function validateCatalog(inventory) {
+  const pending = new Set(Object.keys(inventory));
+
+  for (const collection of COLLECTIONS) {
+    if (pending.size === 0) {
+      return;
+    }
+
+    let cards;
+
+    try {
+      cards = await getCollectionCards(collection);
+    } catch (error) {
+      throw new Error(
+        `Unable to verify ${collection.name}. Please try again later.`,
+        { cause: error }
+      );
+    }
+
+    for (const card of cards) {
+      if (!pending.has(card.id)) {
+        continue;
+      }
+
+      for (const finish of Object.keys(inventory[card.id])) {
+        if (!card.finishes.includes(finish)) {
+          throw new Error(
+            `Unsupported finish "${finish}" for ${card.set.toUpperCase()} #${card.collector_number} (${card.name}).`
+          );
+        }
+      }
+
+      pending.delete(card.id);
+    }
+  }
+
+  if (pending.size > 0) {
+    const [firstId] = pending;
+
+    throw new Error(
+      `Cards not found in the supported collections: ${pending.size}. First ID: ${firstId}.`
+    );
+  }
+}
+
 export async function importJSON(file) {
   const content = await file.text();
 
@@ -69,6 +117,8 @@ export async function importJSON(file) {
 
   validateInventory(data.inventory);
 
+  await validateCatalog(data.inventory);
+
   return data.inventory;
 }
 
@@ -84,7 +134,7 @@ function escapeCSV(value) {
 
 export function exportCSV(collection, cards) {
   checkStorage();
-  
+
   const rows = [
     [
       "Scryfall ID",
