@@ -1,4 +1,4 @@
-import { isOwned, toggleOwnership } from "./inventory.js";
+import { getQuantity, updateQuantity } from "./inventory.js";
 
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
@@ -62,37 +62,59 @@ function getCardImages(card) {
   return images;
 }
 
-function createOwnershipButton(card) {
-  const button = document.createElement("button");
+function createQuantityControls(card) {
+  const container = document.createElement("div");
+  const decreaseButton = document.createElement("button");
+  const quantity = document.createElement("output");
+  const increaseButton = document.createElement("button");
 
-  button.type = "button";
+  decreaseButton.type = "button";
+  decreaseButton.textContent = "-";
+  decreaseButton.setAttribute(
+    "aria-label",
+    `Decrease quantity of ${card.name}`
+  );
 
-  function updateButton() {
-    const owned = isOwned(card.id);
+  increaseButton.type = "button";
+  increaseButton.textContent = "+";
+  increaseButton.setAttribute(
+    "aria-label",
+    `Increase quantity of ${card.name}`
+  );
 
-    button.setAttribute("aria-pressed", String(owned));
+  quantity.setAttribute("aria-live", "polite");
 
-    if (owned) {
-      button.textContent = "Owned";
-    } else {
-      button.textContent = "Not owned";
-    }
+  function updateControls() {
+    const currentQuantity = getQuantity(card.id);
+
+    quantity.value = currentQuantity;
+    decreaseButton.disabled = currentQuantity === 0;
   }
 
-  button.addEventListener("click", () => {
+  function handleQuantityChange(change) {
     try {
-      toggleOwnership(card);
-      updateButton();
+      updateQuantity(card, change);
+      updateControls();
     } catch (error) {
-      console.error("Unable to save inventory.", error);
+      console.error("Unable to update inventory.", error);
 
       alert("Unable to save your inventory.");
     }
+  }
+
+  decreaseButton.addEventListener("click", () => {
+    handleQuantityChange(-1);
   });
 
-  updateButton();
+  increaseButton.addEventListener("click", () => {
+    handleQuantityChange(1);
+  });
 
-  return button;
+  updateControls();
+
+  container.append(decreaseButton, quantity, increaseButton);
+
+  return container;
 }
 
 function createCardElement(card) {
@@ -145,9 +167,9 @@ function createCardElement(card) {
 
   metadata.textContent = `${card.set.toUpperCase()} · #${card.collector_number} · ${card.rarity}`;
 
-  const ownershipButton = createOwnershipButton(card);
+  const quantityControls = createQuantityControls(card);
 
-  article.append(title, metadata, ownershipButton);
+  article.append(title, metadata, quantityControls);
   item.appendChild(article);
 
   return item;
