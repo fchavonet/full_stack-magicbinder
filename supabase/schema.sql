@@ -115,9 +115,7 @@ BEGIN
 
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
-            v_user_id::TEXT || ':' ||
-            p_card_id::TEXT || ':' ||
-            p_finish,
+            'magicbinder:inventory:' || v_user_id::TEXT,
             0
         )
     );
@@ -167,5 +165,112 @@ REVOKE ALL ON FUNCTION public.change_inventory_quantity(
 GRANT EXECUTE ON FUNCTION public.change_inventory_quantity(
     UUID, TEXT, INTEGER
 ) TO authenticated;
+
+COMMIT;
+
+BEGIN;
+
+-- REPLACE INVENTORY FUNCTION
+CREATE OR REPLACE FUNCTION public.replace_inventory(
+    p_inventory JSONB
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+DECLARE
+    v_user_id UUID := auth.uid();
+    v_card RECORD;
+    v_finish RECORD;
+BEGIN
+    IF v_user_id IS NULL THEN
+        RAISE EXCEPTION 'Authentication required.';
+    END IF;
+
+    IF p_inventory IS NULL OR
+       jsonb_typeof(p_inventory) <> 'object' THEN
+        RAISE EXCEPTION 'Invalid inventory format.';
+    END IF;
+
+    -- VALIDATE INVENTORY
+    FOR v_card IN
+        SELECT key, value
+        FROM jsonb_each(p_inventory)
+    LOOP
+        IF v_card.key !~
+           '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+            RAISE EXCEPTION 'Invalid card identifier.';
+        END IF;
+
+        IF jsonb_typeof(v_card.value) <> 'object' THEN
+            RAISE EXCEPTION 'Invalid card finishes.';
+        END IF;
+
+        IF v_card.value = '{}'::JSONB THEN
+            RAISE EXCEPTION 'Missing card finishes.';
+        END IF;
+
+        FOR v_finish IN
+            SELECT key, value
+            FROM jsonb_each(v_card.value)
+        LOOP
+            IF v_finish.key NOT IN (
+                'nonfoil',
+                'foil',
+                'etched'
+            ) THEN
+                RAISE EXCEPTION 'Invalid finish.';
+            END IF;
+
+            IF jsonb_typeof(v_finish.value) <> 'number' THEN
+                RAISE EXCEPTION 'Invalid card quantity.';
+            END IF;
+
+            IF v_finish.value::TEXT::NUMERIC < 1 OR
+               v_finish.value::TEXT::NUMERIC > 2147483647 OR
+               v_finish.value::TEXT::NUMERIC <>
+               trunc(v_finish.value::TEXT::NUMERIC) THEN
+                RAISE EXCEPTION 'Invalid card quantity.';
+            END IF;
+        END LOOP;
+    END LOOP;
+
+    -- LOCK USER INVENTORY
+    PERFORM pg_catalog.pg_advisory_xact_lock(
+        pg_catalog.hashtextextended(
+            'magicbinder:inventory:' || v_user_id::TEXT,
+            0
+        )
+    );
+
+    -- DELETE CURRENT INVENTORY
+    DELETE FROM public.inventory
+    WHERE user_id = v_user_id;
+
+    -- INSERT NEW INVENTORY
+    INSERT INTO public.inventory (
+        user_id,
+        card_id,
+        finish,
+        quantity
+    )
+    SELECT
+        v_user_id,
+        card.key::UUID,
+        finish.key,
+        finish.value::TEXT::NUMERIC::INTEGER
+    FROM jsonb_each(p_inventory) AS card
+    CROSS JOIN LATERAL jsonb_each(card.value) AS finish;
+
+END;
+$$;
+
+-- FUNCTION PERMISSIONS
+REVOKE ALL ON FUNCTION public.replace_inventory(JSONB)
+FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION public.replace_inventory(JSONB)
+TO authenticated;
 
 COMMIT;

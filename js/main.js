@@ -3,9 +3,13 @@ import { loadCollectionForDisplay } from "./api.js";
 import { getCollectionStatistics } from "./statistics.js";
 import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
-import { exportJSON, exportCSV } from "./transfer.js";
+import { exportJSON, importJSON, exportCSV } from "./transfer.js";
 import { signIn, signOut, onAuthStateChange } from "./auth.js";
-import { fetchInventory, changeQuantity } from "./sync.js";
+import {
+  fetchInventory,
+  changeQuantity,
+  replaceRemoteInventory
+} from "./sync.js";
 
 import {
   setQuantity,
@@ -99,9 +103,11 @@ function refreshInventory() {
   const editable = inventoryReady && !inventoryWriting;
 
   configureInventoryControls(editable, handleQuantityChange);
+
   exportJSONButton.disabled = !editable;
   exportCSVButton.disabled = !editable || !catalogReady;
-  importJSONButton.disabled = true;
+  importJSONButton.disabled = !editable;
+
   clearCardCache();
 
   updateCards();
@@ -382,6 +388,114 @@ function handleExportJSON() {
   }
 }
 
+function handleImportJSON() {
+  if (!inventoryReady || inventoryWriting || !activeUserId) {
+    return;
+  }
+
+  const userId = activeUserId;
+  const generation = inventoryRequestId;
+
+  const input = document.createElement("input");
+
+  input.type = "file";
+  input.accept = ".json,application/json";
+
+  input.addEventListener("change", async () => {
+    const file = input.files[0];
+
+    if (!file) {
+      return;
+    }
+
+    if (
+      generation !== inventoryRequestId ||
+      userId !== activeUserId ||
+      !inventoryReady ||
+      inventoryWriting
+    ) {
+      return;
+    }
+
+    inventoryWriting = true;
+
+    refreshInventory();
+    renderInventoryStatus("Validating inventory...");
+
+    let writeStarted = false;
+
+    try {
+      const inventory = await importJSON(file);
+
+      if (
+        generation !== inventoryRequestId ||
+        userId !== activeUserId
+      ) {
+        return;
+      }
+
+      const confirmed = window.confirm(
+        "Importing this file will replace your entire inventory. Continue?"
+      );
+
+      if (!confirmed) {
+        renderInventoryStatus("Import cancelled.");
+
+        return;
+      }
+
+      renderInventoryStatus("Importing inventory...");
+
+      writeStarted = true;
+
+      await replaceRemoteInventory(inventory);
+
+      if (
+        generation !== inventoryRequestId ||
+        userId !== activeUserId
+      ) {
+        return;
+      }
+
+      setMemoryInventory(inventory);
+
+      renderInventoryStatus("Inventory imported successfully.");
+    } catch (error) {
+      if (
+        generation !== inventoryRequestId ||
+        userId !== activeUserId
+      ) {
+        return;
+      }
+
+      console.error(error);
+
+      if (writeStarted) {
+        inventoryReady = false;
+
+        renderInventoryStatus(
+          "Unable to confirm import. Reload before editing again."
+        );
+      } else {
+        renderInventoryStatus(
+          error.message || "Unable to import inventory."
+        );
+      }
+    } finally {
+      if (
+        generation === inventoryRequestId &&
+        userId === activeUserId
+      ) {
+        inventoryWriting = false;
+
+        refreshInventory();
+      }
+    }
+  });
+
+  input.click();
+}
+
 function handleExportCSV() {
   if (!inventoryReady || inventoryWriting || !catalogReady) {
     return;
@@ -479,10 +593,10 @@ function initialize() {
   });
 
   exportJSONButton.addEventListener("click", handleExportJSON);
+  importJSONButton.addEventListener("click", handleImportJSON);
   exportCSVButton.addEventListener("click", handleExportCSV);
 
   importJSONButton.disabled = true;
-  importJSONButton.title = "Remote import is not available yet.";
   exportJSONButton.disabled = true;
 
   initializeAuth();

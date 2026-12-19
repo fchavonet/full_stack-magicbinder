@@ -78,3 +78,15 @@ export async function changeQuantity(cardId, finish, change) {
 
   return data;
 }
+
+export async function replaceRemoteInventory(inventory) {
+  validateInventory(inventory);
+
+  const { error } = await supabase.rpc("replace_inventory", {
+    p_inventory: inventory
+  });
+
+  if (error) {
+    throw error;
+  }
+}
