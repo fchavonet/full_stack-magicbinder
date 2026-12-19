@@ -23,7 +23,6 @@ import {
   renderActiveCollection,
   renderCollectionStatus,
   renderCards,
-  clearCardCache,
   renderStatistics,
   renderResultsCount,
   renderFilters,
@@ -107,8 +106,6 @@ function refreshInventory() {
   exportJSONButton.disabled = !editable;
   exportCSVButton.disabled = !editable || !catalogReady;
   importJSONButton.disabled = !editable;
-
-  clearCardCache();
 
   updateCards();
   updateStatistics();
@@ -243,10 +240,12 @@ function handleAuthStateChange(event, session) {
     const currentRequestId = ++inventoryRequestId;
 
     clearMemoryInventory();
+    renderInventoryStatus("");
     refreshInventory();
 
     authStatus.textContent = "Loading your inventory...";
 
+    // Defer database requests until the auth callback has returned.
     setTimeout(() => {
       if (currentRequestId !== inventoryRequestId) {
         return;
@@ -263,6 +262,7 @@ function handleAuthStateChange(event, session) {
     inventoryRequestId++;
 
     clearMemoryInventory();
+    renderInventoryStatus("");
     refreshInventory();
 
     authUser.textContent = "";
@@ -359,18 +359,6 @@ function updateCards() {
 
   renderCards(sortedCards);
   renderResultsCount(sortedCards.length);
-}
-
-function handleInventoryUpdate() {
-  updateStatistics();
-
-  if (
-    ownershipFilter.value ||
-    sortBy.value === "quantity" ||
-    sortBy.value === "duplicates"
-  ) {
-    updateCards();
-  }
 }
 
 function handleExportJSON() {
@@ -567,11 +555,6 @@ function initialize() {
   setFiltersDisabled(true);
 
   renderCollections(COLLECTIONS, selectCollection);
-
-  document.addEventListener(
-    "inventory-updated",
-    handleInventoryUpdate
-  );
 
   searchInput.addEventListener("input", handleSearch);
 

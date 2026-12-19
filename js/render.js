@@ -22,7 +22,6 @@ export function configureInventoryControls(editable, callback = null) {
   inventoryEditable = editable;
   onQuantityChange = callback;
 
-  clearCardCache();
 }
 
 export function renderCollections(collections, onSelect) {
@@ -90,6 +89,8 @@ function getCardImages(card) {
 function createQuantityControls(card) {
   const container = document.createElement("div");
 
+  const updates = [];
+
   for (const finish of card.finishes) {
     const controls = document.createElement("div");
     const label = document.createElement("span");
@@ -128,7 +129,9 @@ function createQuantityControls(card) {
     function updateControls() {
       const currentQuantity = getQuantity(card.id, finish);
 
-      quantity.value = currentQuantity;
+      if (quantity.value !== String(currentQuantity)) {
+        quantity.value = currentQuantity;
+      }
 
       decreaseButton.disabled =
         !inventoryEditable ||
@@ -171,6 +174,7 @@ function createQuantityControls(card) {
       handleQuantityChange(1);
     });
 
+    updates.push(updateControls);
     updateControls();
 
     controls.append(
@@ -182,6 +186,12 @@ function createQuantityControls(card) {
 
     container.appendChild(controls);
   }
+
+  quantityUpdates.set(container, () => {
+    for (const update of updates) {
+      update();
+    }
+  });
 
   return container;
 }
@@ -240,22 +250,25 @@ function createCardElement(card) {
 
   article.append(title, metadata, quantityControls);
   item.appendChild(article);
+  quantityUpdates.set(item, quantityUpdates.get(quantityControls));
 
   return item;
 }
 
-let cardElements = new WeakMap();
-
-export function clearCardCache() {
-  cardElements = new WeakMap();
-}
+const cardElements = new WeakMap();
+const quantityUpdates = new WeakMap();
 
 function getCardElement(card) {
   if (!cardElements.has(card)) {
     cardElements.set(card, createCardElement(card));
   }
 
-  return cardElements.get(card);
+  const item = cardElements.get(card);
+
+  // Refresh quantities without rebuilding the card or losing its selected face.
+  quantityUpdates.get(item)();
+
+  return item;
 }
 
 export function renderCards(cards) {

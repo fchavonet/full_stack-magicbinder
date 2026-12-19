@@ -136,7 +136,14 @@ export async function loadCollectionForDisplay(collection) {
 
     return { cards, stale: false };
   } catch (error) {
-    const cached = await getCachedCollection(collection.id, true);
+    let cached;
+
+    try {
+      cached = await getCachedCollection(collection.id, true);
+    } catch (cacheError) {
+      console.warn("Unable to read expired cache.", cacheError);
+      throw error;
+    }
 
     if (cached === null) {
       throw error;

@@ -21,16 +21,6 @@ export async function signOut() {
   }
 }
 
-export async function getSession() {
-  const { data, error } = await supabase.auth.getSession();
-
-  if (error) {
-    throw error;
-  }
-
-  return data.session;
-}
-
 export function onAuthStateChange(callback) {
   const { data } = supabase.auth.onAuthStateChange(
     (event, session) => {
