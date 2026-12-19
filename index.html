@@ -62,11 +62,55 @@
         </section>
 
         <section>
-            <h2>Search</h2>
+            <h2>Search and filters</h2>
 
             <label for="search">Search cards</label>
 
             <input type="search" id="search" placeholder="Search by name, number or set..." autocomplete="off">
+
+            <label for="ownership-filter">Ownership</label>
+
+            <select id="ownership-filter">
+                <option value="">All cards</option>
+                <option value="owned">Owned</option>
+                <option value="missing">Missing</option>
+                <option value="duplicates">Duplicates</option>
+            </select>
+
+            <label for="set-filter">Set</label>
+
+            <select id="set-filter">
+                <option value="">All sets</option>
+            </select>
+
+            <label for="rarity-filter">Rarity</label>
+
+            <select id="rarity-filter">
+                <option value="">All rarities</option>
+            </select>
+
+            <label for="finish-filter">Finish</label>
+
+            <select id="finish-filter">
+                <option value="">All finishes</option>
+            </select>
+
+            <label for="color-filter">Color</label>
+
+            <select id="color-filter">
+                <option value="">All colors</option>
+                <option value="W">White</option>
+                <option value="U">Blue</option>
+                <option value="B">Black</option>
+                <option value="R">Red</option>
+                <option value="G">Green</option>
+                <option value="multicolor">Multicolor</option>
+                <option value="colorless">Colorless</option>
+            </select>
+
+            <button id="reset-filters" type="button">
+                Reset filters
+            </button>
 
             <p id="results-count" role="status"></p>
         </section>

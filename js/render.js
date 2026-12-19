@@ -6,6 +6,15 @@ const FINISH_LABELS = {
   etched: "Etched Foil"
 };
 
+const RARITY_LABELS = {
+  common: "Common",
+  uncommon: "Uncommon",
+  rare: "Rare",
+  mythic: "Mythic",
+  special: "Special",
+  bonus: "Bonus"
+};
+
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
 
@@ -279,4 +288,67 @@ export function renderResultsCount(count) {
   } else {
     container.textContent = `${count} cards found.`;
   }
+}
+
+function renderFilterOptions(id, defaultLabel, options) {
+  const select = document.getElementById(id);
+
+  select.replaceChildren();
+
+  select.appendChild(new Option(defaultLabel, ""));
+
+  for (const [value, label] of options) {
+    select.appendChild(new Option(label, value));
+  }
+}
+
+export function renderFilters(cards) {
+  const sets = new Map();
+  const rarities = new Map();
+  const finishes = new Map();
+
+  for (const card of cards) {
+    sets.set(
+      card.set,
+      `${card.set.toUpperCase()} - ${card.set_name}`
+    );
+
+    rarities.set(
+      card.rarity,
+      RARITY_LABELS[card.rarity] || card.rarity
+    );
+
+    for (const finish of card.finishes) {
+      finishes.set(
+        finish,
+        FINISH_LABELS[finish] || finish
+      );
+    }
+  }
+
+  const sortedSets = [...sets].sort((a, b) => {
+    return a[1].localeCompare(b[1]);
+  });
+
+  const sortedRarities = [...rarities].sort((a, b) => {
+    return a[1].localeCompare(b[1]);
+  });
+
+  const sortedFinishes = [...finishes].sort((a, b) => {
+    return a[1].localeCompare(b[1]);
+  });
+
+  renderFilterOptions("set-filter", "All sets", sortedSets);
+
+  renderFilterOptions(
+    "rarity-filter",
+    "All rarities",
+    sortedRarities
+  );
+
+  renderFilterOptions(
+    "finish-filter",
+    "All finishes",
+    sortedFinishes
+  );
 }
