@@ -43,3 +43,15 @@ export async function fetchCollectionCards(collection) {
 
   return cards;
 }
+
+export async function fetchSets() {
+  const response = await fetch(`${API_URL}/sets`);
+
+  if (!response.ok) {
+    throw new Error(`Scryfall API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+
+  return data.data;
+}

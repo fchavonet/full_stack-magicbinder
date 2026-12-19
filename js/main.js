@@ -3,14 +3,19 @@ import { fetchCollectionCards } from "./api.js";
 
 async function initialize() {
   try {
-    const collection = COLLECTIONS[0];
+    for (const collection of COLLECTIONS) {
+      console.log(`Loading ${collection.name}...`);
 
-    console.log(`Loading ${collection.name}...`);
+      const cards = await fetchCollectionCards(collection);
 
-    const cards = await fetchCollectionCards(collection);
+      const statistics = collection.sets.map(set => ({
+        set: set,
+        cards: cards.filter(card => card.set === set).length
+      }));
 
-    console.log(`${cards.length} cards loaded.`);
-    console.log(cards);
+      console.table(statistics);
+      console.log(`Total: ${cards.length} cards.`);
+    }
   } catch (error) {
     console.error(error);
   }
