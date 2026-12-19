@@ -15,13 +15,15 @@ const RARITY_LABELS = {
   bonus: "Bonus"
 };
 
+const cardElements = new WeakMap();
+const quantityUpdates = new WeakMap();
+
 let inventoryEditable = false;
 let onQuantityChange = null;
 
 export function configureInventoryControls(editable, callback = null) {
   inventoryEditable = editable;
   onQuantityChange = callback;
-
 }
 
 export function renderCollections(collections, onSelect) {
@@ -35,6 +37,9 @@ export function renderCollections(collections, onSelect) {
     button.type = "button";
     button.textContent = collection.name;
     button.dataset.collectionId = collection.id;
+
+    button.className = "-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 border-transparent py-4 text-sm font-medium text-zinc-500 transition-colors hover:text-zinc-950 aria-pressed:border-zinc-950 aria-pressed:text-zinc-950 dark:text-zinc-400 dark:hover:text-white dark:aria-pressed:border-white dark:aria-pressed:text-white";
+
     button.setAttribute("aria-pressed", "false");
 
     button.addEventListener("click", () => {
@@ -46,9 +51,7 @@ export function renderCollections(collections, onSelect) {
 }
 
 export function renderActiveCollection(collection) {
-  const buttons = document.querySelectorAll(
-    "#collections button"
-  );
+  const buttons = document.querySelectorAll("#collections button");
 
   for (const button of buttons) {
     const isActive = button.dataset.collectionId === collection.id;
@@ -89,6 +92,8 @@ function getCardImages(card) {
 function createQuantityControls(card) {
   const container = document.createElement("div");
 
+  container.className = "mt-3 space-y-2";
+
   const updates = [];
 
   for (const finish of card.finishes) {
@@ -97,6 +102,7 @@ function createQuantityControls(card) {
     const decreaseButton = document.createElement("button");
     const quantity = document.createElement("output");
     const increaseButton = document.createElement("button");
+    const stepper = document.createElement("div");
 
     const finishLabel = FINISH_LABELS[finish] || finish;
 
@@ -104,10 +110,18 @@ function createQuantityControls(card) {
 
     controls.dataset.finish = finish;
 
+    controls.className = "flex flex-wrap items-center justify-between gap-2";
+
     label.textContent = finishLabel;
+    label.className = "text-xs text-zinc-500 dark:text-zinc-400";
+
+    stepper.className = "flex shrink-0 items-center overflow-hidden rounded-md border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
 
     decreaseButton.type = "button";
-    decreaseButton.textContent = "-";
+    decreaseButton.textContent = "−";
+
+    decreaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800";
+
     decreaseButton.setAttribute(
       "aria-label",
       `Decrease ${finishLabel} quantity of ${card.name}`
@@ -115,12 +129,18 @@ function createQuantityControls(card) {
 
     increaseButton.type = "button";
     increaseButton.textContent = "+";
+
+    increaseButton.className = "flex size-8 cursor-pointer items-center justify-center text-sm transition-colors hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-zinc-800";
+
     increaseButton.setAttribute(
       "aria-label",
       `Increase ${finishLabel} quantity of ${card.name}`
     );
 
+    quantity.className = "min-w-8 px-1 text-center text-xs font-medium tabular-nums";
+
     quantity.setAttribute("aria-live", "polite");
+
     quantity.setAttribute(
       "aria-label",
       `${finishLabel} quantity of ${card.name}`
@@ -175,14 +195,16 @@ function createQuantityControls(card) {
     });
 
     updates.push(updateControls);
+
     updateControls();
 
-    controls.append(
-      label,
+    stepper.append(
       decreaseButton,
       quantity,
       increaseButton
     );
+
+    controls.append(label, stepper);
 
     container.appendChild(controls);
   }
@@ -201,14 +223,26 @@ function createCardElement(card) {
   const article = document.createElement("article");
   const title = document.createElement("h3");
   const metadata = document.createElement("p");
+  const imageContainer = document.createElement("div");
 
+  item.className = "min-w-0";
+
+  article.className = "min-w-0";
   article.dataset.cardId = card.id;
+
+  imageContainer.className = "relative";
+
+  title.className = "mt-3 truncate text-sm font-medium";
+
+  metadata.className = "mt-1 truncate text-xs text-zinc-500 dark:text-zinc-400";
 
   if (card.layout === "art_series") {
     title.textContent = card.card_faces?.[0]?.name || card.name;
   } else {
     title.textContent = card.name;
   }
+
+  title.title = title.textContent;
 
   const images = getCardImages(card);
 
@@ -224,14 +258,28 @@ function createCardElement(card) {
     image.alt = images[currentFace].name;
     image.src = images[currentFace].url;
 
-    article.appendChild(image);
+    image.className = "block aspect-[244/340] w-full rounded-[4.5%] object-contain";
+
+    imageContainer.appendChild(image);
 
     if (images.length > 1 && card.layout !== "art_series") {
       const flipButton = document.createElement("button");
+      const icon = document.createElement("i");
 
       flipButton.type = "button";
-      flipButton.textContent = "Flip card";
-      flipButton.setAttribute("aria-label", `Flip ${card.name}`);
+      flipButton.title = "Flip card";
+
+      flipButton.className = "absolute right-2 bottom-2 flex size-9 cursor-pointer items-center justify-center rounded-full bg-zinc-950/80 text-white backdrop-blur-sm transition-colors hover:bg-zinc-950";
+
+      flipButton.setAttribute(
+        "aria-label",
+        `Flip ${card.name}`
+      );
+
+      icon.className = "bi bi-arrow-repeat";
+      icon.setAttribute("aria-hidden", "true");
+
+      flipButton.appendChild(icon);
 
       flipButton.addEventListener("click", () => {
         currentFace = (currentFace + 1) % images.length;
@@ -240,23 +288,44 @@ function createCardElement(card) {
         image.src = images[currentFace].url;
       });
 
-      article.appendChild(flipButton);
+      imageContainer.appendChild(flipButton);
     }
+  } else {
+    const icon = document.createElement("i");
+
+    imageContainer.className = "flex aspect-[244/340] items-center justify-center rounded-xl border border-zinc-200 bg-zinc-100 text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900";
+
+    icon.className = "bi bi-image text-2xl";
+    icon.setAttribute("aria-hidden", "true");
+
+    imageContainer.appendChild(icon);
   }
 
-  metadata.textContent = `${card.set.toUpperCase()} · #${card.collector_number} · ${card.rarity}`;
+  const rarityLabel = RARITY_LABELS[card.rarity] || card.rarity;
+
+  metadata.textContent =
+    `${card.set.toUpperCase()} · #${card.collector_number} · ${rarityLabel}`;
+
+  metadata.title = metadata.textContent;
 
   const quantityControls = createQuantityControls(card);
 
-  article.append(title, metadata, quantityControls);
+  article.append(
+    imageContainer,
+    title,
+    metadata,
+    quantityControls
+  );
+
   item.appendChild(article);
-  quantityUpdates.set(item, quantityUpdates.get(quantityControls));
+
+  quantityUpdates.set(
+    item,
+    quantityUpdates.get(quantityControls)
+  );
 
   return item;
 }
-
-const cardElements = new WeakMap();
-const quantityUpdates = new WeakMap();
 
 function getCardElement(card) {
   if (!cardElements.has(card)) {
@@ -357,11 +426,19 @@ export function renderStatistics(statistics) {
 
   for (const [finish, data] of Object.entries(statistics.finishes)) {
     const item = document.createElement("li");
+    const label = document.createElement("span");
+    const value = document.createElement("span");
 
-    const label = FINISH_LABELS[finish] || finish;
+    item.className = "flex flex-wrap items-center justify-between gap-2";
 
-    item.textContent =
-      `${label}: ${data.owned}/${data.total} (${data.copies} copies)`;
+    label.textContent = FINISH_LABELS[finish] || finish;
+
+    value.className = "font-medium tabular-nums text-zinc-950 dark:text-white";
+
+    value.textContent =
+      `${data.owned}/${data.total} (${data.copies} copies)`;
+
+    item.append(label, value);
 
     container.appendChild(item);
   }
@@ -427,7 +504,11 @@ export function renderFilters(cards) {
     return a[1].localeCompare(b[1]);
   });
 
-  renderFilterOptions("set-filter", "All sets", sortedSets);
+  renderFilterOptions(
+    "set-filter",
+    "All sets",
+    sortedSets
+  );
 
   renderFilterOptions(
     "rarity-filter",
