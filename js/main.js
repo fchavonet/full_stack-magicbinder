@@ -1,5 +1,5 @@
 import { COLLECTIONS } from "./collections.js";
-import { getCollectionCards } from "./api.js";
+import { loadCollectionForDisplay } from "./api.js";
 import { getCollectionStatistics } from "./statistics.js";
 import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
@@ -183,7 +183,6 @@ async function handleImportJSON() {
     importFile.value = "";
   }
 }
-
 async function selectCollection(collection) {
   const currentRequestId = ++requestId;
 
@@ -204,7 +203,7 @@ async function selectCollection(collection) {
   resultsCount.textContent = "";
 
   try {
-    const cards = await getCollectionCards(collection);
+    const { cards, stale } = await loadCollectionForDisplay(collection);
 
     if (currentRequestId !== requestId) {
       return;
@@ -212,7 +211,13 @@ async function selectCollection(collection) {
 
     activeCards = cards;
 
-    renderCollectionStatus(`${activeCards.length} cards loaded.`);
+    let message = `${activeCards.length} cards loaded.`;
+
+    if (stale) {
+      message += " The catalog may be out of date.";
+    }
+
+    renderCollectionStatus(message);
     renderFilters(activeCards);
 
     setFiltersDisabled(false);

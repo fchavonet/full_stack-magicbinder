@@ -30,7 +30,7 @@ function openDatabase() {
   });
 }
 
-export async function getCachedCollection(id) {
+export async function getCachedCollection(id, allowExpired = false) {
   const database = await openDatabase();
 
   return new Promise((resolve, reject) => {
@@ -45,14 +45,18 @@ export async function getCachedCollection(id) {
     request.onsuccess = () => {
       const entry = request.result;
 
-      if (!entry) {
+      if (
+        !entry ||
+        !Array.isArray(entry.cards) ||
+        !Number.isFinite(entry.timestamp)
+      ) {
         resolve(null);
         return;
       }
 
       const age = Date.now() - entry.timestamp;
 
-      if (age >= CACHE_DURATION) {
+      if (!allowExpired && age >= CACHE_DURATION) {
         resolve(null);
         return;
       }
