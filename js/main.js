@@ -4,7 +4,8 @@ import { getCollectionCards } from "./api.js";
 import {
   renderCollections,
   renderActiveCollection,
-  renderCollectionStatus
+  renderCollectionStatus,
+  renderCards
 } from "./render.js";
 
 let activeCollection = null;
@@ -17,11 +18,12 @@ async function selectCollection(collection) {
   activeCollection = collection;
   activeCards = [];
 
-  renderActiveCollection(collection);
+  renderActiveCollection(activeCollection);
   renderCollectionStatus("Loading cards...");
+  renderCards(activeCards);
 
   try {
-    const cards = await getCollectionCards(collection);
+    const cards = await getCollectionCards(activeCollection);
 
     if (currentRequestId !== requestId) {
       return;
@@ -30,8 +32,7 @@ async function selectCollection(collection) {
     activeCards = cards;
 
     renderCollectionStatus(`${activeCards.length} cards loaded.`);
-
-    console.log(activeCards);
+    renderCards(activeCards);
   } catch (error) {
     if (currentRequestId !== requestId) {
       return;
