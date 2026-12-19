@@ -2,6 +2,7 @@ import { COLLECTIONS } from "./collections.js";
 import { getCollectionCards } from "./api.js";
 import { getCollectionStatistics } from "./statistics.js";
 import { searchCards, filterCards } from "./filters.js";
+import { sortCards } from "./sort.js";
 
 import {
   renderCollections,
@@ -19,6 +20,8 @@ const setFilter = document.getElementById("set-filter");
 const rarityFilter = document.getElementById("rarity-filter");
 const finishFilter = document.getElementById("finish-filter");
 const colorFilter = document.getElementById("color-filter");
+const sortBy = document.getElementById("sort-by");
+const sortDirection = document.getElementById("sort-direction");
 const resetFiltersButton = document.getElementById("reset-filters");
 
 const filterControls = [
@@ -55,11 +58,17 @@ function resetFilters() {
   for (const filter of filterControls) {
     filter.value = "";
   }
+
+  sortBy.value = "";
+  sortDirection.value = "asc";
+  sortDirection.disabled = true;
 }
 
 function setFiltersDisabled(disabled) {
   searchInput.disabled = disabled;
   resetFiltersButton.disabled = disabled;
+  sortBy.disabled = disabled;
+  sortDirection.disabled = disabled || !sortBy.value;
 
   for (const filter of filterControls) {
     filter.disabled = disabled;
@@ -79,14 +88,25 @@ function updateCards() {
     filters
   );
 
-  renderCards(filteredCards);
-  renderResultsCount(filteredCards.length);
+  const sortedCards = sortCards(
+    filteredCards,
+    sortBy.value,
+    sortDirection.value,
+    filters.finish || null
+  );
+
+  renderCards(sortedCards);
+  renderResultsCount(sortedCards.length);
 }
 
 function handleInventoryUpdate() {
   updateStatistics();
 
-  if (ownershipFilter.value) {
+  if (
+    ownershipFilter.value ||
+    sortBy.value === "quantity" ||
+    sortBy.value === "duplicates"
+  ) {
     updateCards();
   }
 }
@@ -149,6 +169,14 @@ function initialize() {
   for (const filter of filterControls) {
     filter.addEventListener("change", updateCards);
   }
+
+  sortBy.addEventListener("change", () => {
+    sortDirection.disabled = !sortBy.value;
+
+    updateCards();
+  });
+
+  sortDirection.addEventListener("change", updateCards);
 
   resetFiltersButton.addEventListener("click", () => {
     resetFilters();
