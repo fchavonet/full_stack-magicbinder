@@ -268,3 +268,15 @@ export function renderStatistics(statistics) {
     container.appendChild(item);
   }
 }
+
+export function renderResultsCount(count) {
+  const container = document.getElementById("results-count");
+
+  if (count === 0) {
+    container.textContent = "No cards found.";
+  } else if (count === 1) {
+    container.textContent = "1 card found.";
+  } else {
+    container.textContent = `${count} cards found.`;
+  }
+}
