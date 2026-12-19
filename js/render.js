@@ -38,40 +38,74 @@ export function renderCollectionStatus(message) {
   document.getElementById("collection-status").textContent = message;
 }
 
-function getCardImage(card) {
-  if (card.image_uris) {
-    return card.image_uris.normal;
+function getCardImages(card) {
+  const images = [];
+
+  if (card.image_uris?.normal) {
+    images.push({
+      name: card.name,
+      url: card.image_uris.normal
+    });
+  } else if (card.card_faces) {
+    for (const face of card.card_faces) {
+      if (face.image_uris?.normal) {
+        images.push({
+          name: face.name,
+          url: face.image_uris.normal
+        });
+      }
+    }
   }
 
-  if (card.card_faces && card.card_faces[0]?.image_uris) {
-    return card.card_faces[0].image_uris.normal;
-  }
-
-  return null;
+  return images;
 }
 
 function createCardElement(card) {
   const item = document.createElement("li");
   const article = document.createElement("article");
   const title = document.createElement("h3");
-  const image = document.createElement("img");
   const metadata = document.createElement("p");
 
   article.dataset.cardId = card.id;
 
-  title.textContent = card.name;
+  if (card.layout === "art_series") {
+    title.textContent = card.card_faces?.[0]?.name || card.name;
+  } else {
+    title.textContent = card.name;
+  }
 
-  const imageUrl = getCardImage(card);
+  const images = getCardImages(card);
 
-  if (imageUrl) {
+  if (images.length > 0) {
+    const image = document.createElement("img");
+
+    let currentFace = 0;
+
     image.loading = "lazy";
     image.decoding = "async";
     image.width = 244;
     image.height = 340;
-    image.alt = card.name;
-    image.src = imageUrl;
+    image.alt = images[currentFace].name;
+    image.src = images[currentFace].url;
 
     article.appendChild(image);
+
+    if (images.length > 1 && card.layout !== "art_series") {
+      const flipButton = document.createElement("button");
+
+      flipButton.type = "button";
+      flipButton.textContent = "Flip card";
+      flipButton.setAttribute("aria-label", `Flip ${card.name}`);
+
+      flipButton.addEventListener("click", () => {
+        currentFace = (currentFace + 1) % images.length;
+
+        image.alt = images[currentFace].name;
+        image.src = images[currentFace].url;
+      });
+
+      article.appendChild(flipButton);
+    }
   }
 
   metadata.textContent = `${card.set.toUpperCase()} · #${card.collector_number} · ${card.rarity}`;
