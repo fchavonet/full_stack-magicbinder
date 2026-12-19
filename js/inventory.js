@@ -170,8 +170,6 @@ export function updateQuantity(card, finish, change) {
 }
 
 export function getInventory() {
-  checkStorage();
-
   return structuredClone(inventory);
 }
 
@@ -183,4 +181,28 @@ export function replaceInventory(data) {
   saveInventory(replacement);
 
   inventory = replacement;
+}
+
+export function setMemoryInventory(data) {
+  validateInventory(data);
+
+  inventory = structuredClone(data);
+}
+
+export function clearMemoryInventory() {
+  setMemoryInventory({});
+}
+
+export function getLocalInventory() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+
+  if (raw === null) {
+    return {};
+  }
+
+  const data = JSON.parse(raw);
+
+  validateInventory(data);
+
+  return data;
 }
