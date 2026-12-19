@@ -1,3 +1,5 @@
+import { isOwned, toggleOwnership } from "./inventory.js";
+
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
 
@@ -60,6 +62,39 @@ function getCardImages(card) {
   return images;
 }
 
+function createOwnershipButton(card) {
+  const button = document.createElement("button");
+
+  button.type = "button";
+
+  function updateButton() {
+    const owned = isOwned(card.id);
+
+    button.setAttribute("aria-pressed", String(owned));
+
+    if (owned) {
+      button.textContent = "Owned";
+    } else {
+      button.textContent = "Not owned";
+    }
+  }
+
+  button.addEventListener("click", () => {
+    try {
+      toggleOwnership(card);
+      updateButton();
+    } catch (error) {
+      console.error("Unable to save inventory.", error);
+
+      alert("Unable to save your inventory.");
+    }
+  });
+
+  updateButton();
+
+  return button;
+}
+
 function createCardElement(card) {
   const item = document.createElement("li");
   const article = document.createElement("article");
@@ -110,7 +145,9 @@ function createCardElement(card) {
 
   metadata.textContent = `${card.set.toUpperCase()} · #${card.collector_number} · ${card.rarity}`;
 
-  article.append(title, metadata);
+  const ownershipButton = createOwnershipButton(card);
+
+  article.append(title, metadata, ownershipButton);
   item.appendChild(article);
 
   return item;
