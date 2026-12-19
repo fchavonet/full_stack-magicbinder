@@ -5,11 +5,10 @@ import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
 import { exportJSON, exportCSV } from "./transfer.js";
 import { signIn, signOut, onAuthStateChange } from "./auth.js";
-import { fetchInventory, saveQuantity } from "./sync.js";
+import { fetchInventory, changeQuantity } from "./sync.js";
 
 import {
-  getQuantity,
-  updateQuantity,
+  setQuantity,
   setMemoryInventory,
   clearMemoryInventory
 } from "./inventory.js";
@@ -114,37 +113,58 @@ async function handleQuantityChange(card, finish, change) {
     return;
   }
 
-  const userId = activeUserId;
-  const generation = inventoryRequestId;
-  const quantity = getQuantity(card.id, finish) + change;
-
-  if (!card.finishes.includes(finish) || !Number.isInteger(quantity) ||
-      quantity < 0 || quantity > 2147483647) {
+  if (
+    !card.finishes.includes(finish) ||
+    (change !== -1 && change !== 1)
+  ) {
     return;
   }
 
+  const userId = activeUserId;
+  const generation = inventoryRequestId;
+
   inventoryWriting = true;
+
   refreshInventory();
   renderInventoryStatus("Saving inventory...");
 
   try {
-    await saveQuantity(userId, card.id, finish, quantity);
+    const quantity = await changeQuantity(
+      card.id,
+      finish,
+      change
+    );
 
-    if (generation !== inventoryRequestId || userId !== activeUserId) {
+    if (
+      generation !== inventoryRequestId ||
+      userId !== activeUserId
+    ) {
       return;
     }
 
-    updateQuantity(card, finish, change);
+    setQuantity(card.id, finish, quantity);
+
     renderInventoryStatus("Inventory saved.");
   } catch (error) {
-    if (generation === inventoryRequestId && userId === activeUserId) {
+    if (
+      generation === inventoryRequestId &&
+      userId === activeUserId
+    ) {
       console.error(error);
-      renderInventoryStatus("Unable to confirm save. Reload before editing again.");
+
       inventoryReady = false;
+
+      renderInventoryStatus(
+        "Unable to confirm save. Reload before editing again."
+      );
     }
   } finally {
-    if (generation === inventoryRequestId && userId === activeUserId) {
+    if (
+      generation === inventoryRequestId &&
+      userId === activeUserId
+    ) {
       inventoryWriting = false;
+
       refreshInventory();
     }
   }

@@ -87,35 +87,6 @@ export function getDuplicates(cardId, finish = null) {
   }, 0);
 }
 
-export function updateQuantity(card, finish, change) {
-  if (!VALID_FINISHES.includes(finish) || !card.finishes.includes(finish)) {
-    throw new Error(`Invalid finish: ${finish}`);
-  }
-
-  const finishes = { ...inventory[card.id] };
-  const quantity = (finishes[finish] || 0) + change;
-
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 0 ||
-    quantity > 2147483647
-  ) {
-    return;
-  }
-
-  if (quantity === 0) {
-    delete finishes[finish];
-  } else {
-    finishes[finish] = quantity;
-  }
-
-  if (Object.keys(finishes).length === 0) {
-    delete inventory[card.id];
-  } else {
-    inventory[card.id] = finishes;
-  }
-}
-
 export function getInventory() {
   return structuredClone(inventory);
 }
@@ -146,4 +117,34 @@ export function getLocalInventory() {
   validateInventory(data);
 
   return data;
+}
+
+export function setQuantity(cardId, finish, quantity) {
+  validateInventory({
+    [cardId]: {
+      [finish]: 1
+    }
+  });
+
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 0 ||
+    quantity > 2147483647
+  ) {
+    throw new Error("Invalid card quantity.");
+  }
+
+  const finishes = { ...inventory[cardId] };
+
+  if (quantity === 0) {
+    delete finishes[finish];
+  } else {
+    finishes[finish] = quantity;
+  }
+
+  if (Object.keys(finishes).length === 0) {
+    delete inventory[cardId];
+  } else {
+    inventory[cardId] = finishes;
+  }
 }

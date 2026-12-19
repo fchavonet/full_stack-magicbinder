@@ -44,23 +44,9 @@ describe("inventory", () => {
     expect(inventory.getQuantity(card.id)).toBe(0);
   });
 
-  it("adds a card to the inventory", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
-
-    expect(inventory.getQuantity(card.id)).toBe(1);
-    expect(inventory.isOwned(card.id)).toBe(true);
-  });
-
-  it("increments an existing card quantity", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
-    inventory.updateQuantity(card, "nonfoil", 1);
-
-    expect(inventory.getQuantity(card.id)).toBe(2);
-  });
-
   it("tracks quantities independently for each finish", () => {
-    inventory.updateQuantity(card, "nonfoil", 2);
-    inventory.updateQuantity(card, "foil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 2);
+    inventory.setQuantity(card.id, "foil", 1);
 
     expect(inventory.getQuantity(card.id, "nonfoil")).toBe(2);
     expect(inventory.getQuantity(card.id, "foil")).toBe(1);
@@ -68,79 +54,54 @@ describe("inventory", () => {
   });
 
   it("checks ownership for a specific finish", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 1);
 
+    expect(inventory.isOwned(card.id)).toBe(true);
     expect(inventory.isOwned(card.id, "nonfoil")).toBe(true);
     expect(inventory.isOwned(card.id, "foil")).toBe(false);
   });
 
-  it("decrements a card quantity", () => {
-    inventory.updateQuantity(card, "nonfoil", 3);
-    inventory.updateQuantity(card, "nonfoil", -1);
-
-    expect(inventory.getQuantity(card.id)).toBe(2);
-  });
-
-  it("removes a card when its quantity reaches zero", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
-    inventory.updateQuantity(card, "nonfoil", -1);
-
-    expect(inventory.getInventory()).toEqual({});
-    expect(inventory.isOwned(card.id)).toBe(false);
-  });
-
-  it("prevents negative quantities", () => {
-    inventory.updateQuantity(card, "nonfoil", -1);
-
-    expect(inventory.getQuantity(card.id)).toBe(0);
-  });
-
-  it("prevents fractional quantities", () => {
-    inventory.updateQuantity(card, "nonfoil", 1.5);
-
-    expect(inventory.getQuantity(card.id)).toBe(0);
-  });
-
-  it("rejects unsupported finishes", () => {
-    expect(() => {
-      inventory.updateQuantity(card, "etched", 1);
-    }).toThrow("Invalid finish");
-  });
-
   it("counts duplicates for a specific finish", () => {
-    inventory.updateQuantity(card, "nonfoil", 3);
+    inventory.setQuantity(card.id, "nonfoil", 3);
 
     expect(inventory.getDuplicates(card.id, "nonfoil")).toBe(2);
   });
 
   it("counts duplicates independently across finishes", () => {
-    inventory.updateQuantity(card, "nonfoil", 3);
-    inventory.updateQuantity(card, "foil", 2);
+    inventory.setQuantity(card.id, "nonfoil", 3);
+    inventory.setQuantity(card.id, "foil", 2);
 
     expect(inventory.getDuplicates(card.id)).toBe(3);
   });
 
   it("does not count different finishes as duplicates", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
-    inventory.updateQuantity(card, "foil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 1);
+    inventory.setQuantity(card.id, "foil", 1);
 
     expect(inventory.getDuplicates(card.id)).toBe(0);
   });
 
   it("does not write to localStorage", () => {
-    inventory.updateQuantity(card, "nonfoil", 2);
+    inventory.setQuantity(card.id, "nonfoil", 2);
+
     expect(localStorage.setItem).not.toHaveBeenCalled();
   });
 
   it("reads legacy inventory without loading it into memory", () => {
-    const legacy = { [card.id]: { foil: 3 } };
+    const legacy = {
+      [card.id]: {
+        foil: 3
+      }
+    };
+
     storage.set(STORAGE_KEY, JSON.stringify(legacy));
+
     expect(inventory.getLocalInventory()).toEqual(legacy);
     expect(inventory.getInventory()).toEqual({});
   });
 
   it("returns an independent copy of the inventory", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 1);
 
     const copy = inventory.getInventory();
 
@@ -150,7 +111,7 @@ describe("inventory", () => {
   });
 
   it("replaces the entire inventory", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 1);
 
     inventory.replaceInventory({
       [card.id]: {
@@ -163,7 +124,7 @@ describe("inventory", () => {
   });
 
   it("rejects an invalid inventory replacement", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 1);
 
     expect(() => {
       inventory.replaceInventory({
@@ -177,18 +138,29 @@ describe("inventory", () => {
   });
 
   it("clears memory without deleting legacy storage", () => {
-    const legacy = { [card.id]: { foil: 5 } };
+    const legacy = {
+      [card.id]: {
+        foil: 5
+      }
+    };
+
     storage.set(STORAGE_KEY, JSON.stringify(legacy));
+
     inventory.setMemoryInventory(legacy);
     inventory.clearMemoryInventory();
+
     expect(inventory.getInventory()).toEqual({});
     expect(inventory.getLocalInventory()).toEqual(legacy);
   });
 
   it("rejects quantities exceeding the database limit", () => {
-    expect(() => inventory.validateInventory({
-      [card.id]: { foil: 2147483648 }
-    })).toThrow("Invalid card quantity");
+    expect(() => {
+      inventory.validateInventory({
+        [card.id]: {
+          foil: 2147483648
+        }
+      });
+    }).toThrow("Invalid card quantity");
   });
 });
 
@@ -258,4 +230,66 @@ describe("validateInventory", () => {
       }).toThrow("Invalid card quantity");
     }
   );
+});
+
+describe("setQuantity", () => {
+  it("sets a card quantity", () => {
+    inventory.setQuantity(card.id, "nonfoil", 3);
+
+    expect(inventory.getQuantity(card.id, "nonfoil")).toBe(3);
+  });
+
+  it("replaces an existing quantity", () => {
+    inventory.setQuantity(card.id, "nonfoil", 3);
+    inventory.setQuantity(card.id, "nonfoil", 5);
+
+    expect(inventory.getQuantity(card.id, "nonfoil")).toBe(5);
+  });
+
+  it("removes a finish when its quantity reaches zero", () => {
+    inventory.setQuantity(card.id, "nonfoil", 3);
+    inventory.setQuantity(card.id, "foil", 2);
+    inventory.setQuantity(card.id, "nonfoil", 0);
+
+    expect(inventory.getInventory()).toEqual({
+      [card.id]: {
+        foil: 2
+      }
+    });
+  });
+
+  it("removes a card when its last finish reaches zero", () => {
+    inventory.setQuantity(card.id, "nonfoil", 1);
+    inventory.setQuantity(card.id, "nonfoil", 0);
+
+    expect(inventory.getInventory()).toEqual({});
+    expect(inventory.isOwned(card.id)).toBe(false);
+  });
+
+  it("rejects an invalid card identifier", () => {
+    expect(() => {
+      inventory.setQuantity("invalid", "nonfoil", 1);
+    }).toThrow("Invalid card identifier");
+  });
+
+  it("rejects an invalid finish", () => {
+    expect(() => {
+      inventory.setQuantity(card.id, "invalid", 1);
+    }).toThrow("Invalid finish");
+  });
+
+  it.each([-1, 1.5, NaN, Infinity, "2", 2147483648])(
+    "rejects an invalid quantity: %s",
+    quantity => {
+      expect(() => {
+        inventory.setQuantity(card.id, "nonfoil", quantity);
+      }).toThrow("Invalid card quantity");
+    }
+  );
+
+  it("accepts the maximum PostgreSQL integer quantity", () => {
+    inventory.setQuantity(card.id, "nonfoil", 2147483647);
+
+    expect(inventory.getQuantity(card.id, "nonfoil")).toBe(2147483647);
+  });
 });

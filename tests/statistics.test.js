@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let getCollectionStatistics;
-let updateQuantity;
+let setQuantity;
 
 beforeEach(async () => {
   vi.resetModules();
@@ -16,7 +16,7 @@ beforeEach(async () => {
   const inventory = await import("../js/inventory.js");
   const statistics = await import("../js/statistics.js");
 
-  updateQuantity = inventory.updateQuantity;
+  setQuantity = inventory.setQuantity;
   getCollectionStatistics = statistics.getCollectionStatistics;
 });
 
@@ -39,7 +39,7 @@ describe("Collection statistics", () => {
 
   it("returns exactly 57 percent for 57 of 100 cards", () => {
     for (const card of cards.slice(0, 57)) {
-      updateQuantity(card, "nonfoil", 1);
+      setQuantity(card.id, "nonfoil", 1);
     }
 
     const stats = getCollectionStatistics(cards);
@@ -54,7 +54,7 @@ describe("Collection statistics", () => {
       finishes: ["nonfoil", "foil"]
     };
 
-    updateQuantity(card, "nonfoil", 2);
+    setQuantity(card.id, "nonfoil", 2);
 
     const stats = getCollectionStatistics([card]);
 
@@ -63,7 +63,7 @@ describe("Collection statistics", () => {
     expect(stats.completion).toBe(100);
     expect(stats.masterCompletion).toBe(50);
 
-    updateQuantity(card, "foil", 1);
+    setQuantity(card.id, "foil", 1);
 
     const updated = getCollectionStatistics([card]);
 

@@ -44,55 +44,37 @@ export async function fetchInventory(userId) {
   return inventory;
 }
 
-export async function saveQuantity(userId, cardId, finish, quantity) {
-  if (!userId) {
-    throw new Error("Authentication required.");
-  }
-
+export async function changeQuantity(cardId, finish, change) {
   validateInventory({
     [cardId]: {
       [finish]: 1
     }
   });
 
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 0 ||
-    quantity > 2147483647
-  ) {
-    throw new Error("Invalid card quantity.");
+  if (change !== -1 && change !== 1) {
+    throw new Error("Invalid quantity change.");
   }
 
-  if (quantity === 0) {
-    const { error } = await supabase
-      .from("inventory")
-      .delete()
-      .eq("user_id", userId)
-      .eq("card_id", cardId)
-      .eq("finish", finish);
-
-    if (error) {
-      throw error;
+  const { data, error } = await supabase.rpc(
+    "change_inventory_quantity",
+    {
+      p_card_id: cardId,
+      p_finish: finish,
+      p_change: change
     }
-
-    return;
-  }
-
-  const { error } = await supabase
-    .from("inventory")
-    .upsert(
-      {
-        user_id: userId,
-        card_id: cardId,
-        finish,
-        quantity
-      },
-      {
-        onConflict: "user_id,card_id,finish"
-      }
-    );
+  );
 
   if (error) {
     throw error;
   }
+
+  if (
+    !Number.isInteger(data) ||
+    data < 0 ||
+    data > 2147483647
+  ) {
+    throw new Error("Invalid remote quantity.");
+  }
+
+  return data;
 }
