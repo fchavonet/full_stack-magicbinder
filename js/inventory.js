@@ -1,5 +1,3 @@
-const STORAGE_KEY = "magicbinder_inventory";
-
 const VALID_FINISHES = [
   "nonfoil",
   "foil",
@@ -103,20 +101,6 @@ export function setMemoryInventory(data) {
 
 export function clearMemoryInventory() {
   setMemoryInventory({});
-}
-
-export function getLocalInventory() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-
-  if (raw === null) {
-    return {};
-  }
-
-  const data = JSON.parse(raw);
-
-  validateInventory(data);
-
-  return data;
 }
 
 export function setQuantity(cardId, finish, quantity) {

@@ -1,6 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-
-const STORAGE_KEY = "magicbinder_inventory";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const card = {
   id: "00000000-0000-0000-0000-000000000001",
@@ -13,26 +11,7 @@ let storage;
 beforeEach(async () => {
   vi.resetModules();
 
-  storage = new Map();
-
-  vi.stubGlobal("localStorage", {
-    getItem: vi.fn(key => storage.get(key) ?? null),
-    setItem: vi.fn((key, value) => {
-      storage.set(key, String(value));
-    }),
-    removeItem: vi.fn(key => {
-      storage.delete(key);
-    }),
-    clear: vi.fn(() => {
-      storage.clear();
-    })
-  });
-
   inventory = await import("../js/inventory.js");
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 describe("inventory", () => {
@@ -81,25 +60,6 @@ describe("inventory", () => {
     expect(inventory.getDuplicates(card.id)).toBe(0);
   });
 
-  it("does not write to localStorage", () => {
-    inventory.setQuantity(card.id, "nonfoil", 2);
-
-    expect(localStorage.setItem).not.toHaveBeenCalled();
-  });
-
-  it("reads legacy inventory without loading it into memory", () => {
-    const legacy = {
-      [card.id]: {
-        foil: 3
-      }
-    };
-
-    storage.set(STORAGE_KEY, JSON.stringify(legacy));
-
-    expect(inventory.getLocalInventory()).toEqual(legacy);
-    expect(inventory.getInventory()).toEqual({});
-  });
-
   it("returns an independent copy of the inventory", () => {
     inventory.setQuantity(card.id, "nonfoil", 1);
 
@@ -137,20 +97,16 @@ describe("inventory", () => {
     expect(inventory.getQuantity(card.id)).toBe(1);
   });
 
-  it("clears memory without deleting legacy storage", () => {
-    const legacy = {
+  it("clears the inventory from memory", () => {
+    inventory.setMemoryInventory({
       [card.id]: {
         foil: 5
       }
-    };
+    });
 
-    storage.set(STORAGE_KEY, JSON.stringify(legacy));
-
-    inventory.setMemoryInventory(legacy);
     inventory.clearMemoryInventory();
 
     expect(inventory.getInventory()).toEqual({});
-    expect(inventory.getLocalInventory()).toEqual(legacy);
   });
 
   it("rejects quantities exceeding the database limit", () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let getCollectionStatistics;
 let setQuantity;
@@ -6,22 +6,11 @@ let setQuantity;
 beforeEach(async () => {
   vi.resetModules();
 
-  const storage = new Map();
-
-  vi.stubGlobal("localStorage", {
-    getItem: key => storage.get(key) ?? null,
-    setItem: (key, value) => storage.set(key, value)
-  });
-
   const inventory = await import("../js/inventory.js");
   const statistics = await import("../js/statistics.js");
 
   setQuantity = inventory.setQuantity;
   getCollectionStatistics = statistics.getCollectionStatistics;
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
 });
 
 const cards = Array.from({ length: 100 }, (_, index) => ({

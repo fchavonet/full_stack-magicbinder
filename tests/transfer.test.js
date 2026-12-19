@@ -17,17 +17,12 @@ vi.mock("../js/api.js", () => ({
 }));
 
 vi.mock("../js/inventory.js", async () => {
-  vi.stubGlobal("localStorage", {
-    getItem: vi.fn(() => null)
-  });
-
   const actual = await vi.importActual("../js/inventory.js");
 
   return {
     ...actual,
     getInventory: vi.fn(),
-    getQuantity: vi.fn(),
-
+    getQuantity: vi.fn()
   };
 });
 
