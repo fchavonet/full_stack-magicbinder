@@ -14,7 +14,6 @@ CREATE TABLE public.inventory (
         CHECK (quantity > 0),
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
     PRIMARY KEY (user_id, card_id, finish)
@@ -78,10 +77,7 @@ BEFORE UPDATE ON public.inventory
 FOR EACH ROW
 EXECUTE FUNCTION public.update_inventory_timestamp();
 
-COMMIT;
-
-BEGIN;
-
+-- CHANGE INVENTORY QUANTITY
 CREATE OR REPLACE FUNCTION public.change_inventory_quantity(
     p_card_id UUID,
     p_finish TEXT,
@@ -113,6 +109,7 @@ BEGIN
         RAISE EXCEPTION 'Invalid quantity change.';
     END IF;
 
+    -- Prevent concurrent inventory RPC operations for the same user.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
             'magicbinder:inventory:' || v_user_id::TEXT,
@@ -132,6 +129,7 @@ BEGIN
         COALESCE(v_quantity, 0) + p_change
     );
 
+    -- Remove entries with no remaining copies.
     IF v_quantity = 0 THEN
         DELETE FROM public.inventory
         WHERE user_id = v_user_id
@@ -158,6 +156,7 @@ BEGIN
 END;
 $$;
 
+-- FUNCTION PERMISSIONS
 REVOKE ALL ON FUNCTION public.change_inventory_quantity(
     UUID, TEXT, INTEGER
 ) FROM PUBLIC, anon, authenticated;
@@ -166,11 +165,7 @@ GRANT EXECUTE ON FUNCTION public.change_inventory_quantity(
     UUID, TEXT, INTEGER
 ) TO authenticated;
 
-COMMIT;
-
-BEGIN;
-
--- REPLACE INVENTORY FUNCTION
+-- REPLACE INVENTORY
 CREATE OR REPLACE FUNCTION public.replace_inventory(
     p_inventory JSONB
 )
@@ -193,7 +188,7 @@ BEGIN
         RAISE EXCEPTION 'Invalid inventory format.';
     END IF;
 
-    -- VALIDATE INVENTORY
+    -- Validate all entries before replacing the inventory.
     FOR v_card IN
         SELECT key, value
         FROM jsonb_each(p_inventory)
@@ -215,11 +210,7 @@ BEGIN
             SELECT key, value
             FROM jsonb_each(v_card.value)
         LOOP
-            IF v_finish.key NOT IN (
-                'nonfoil',
-                'foil',
-                'etched'
-            ) THEN
+            IF v_finish.key NOT IN ('nonfoil', 'foil', 'etched') THEN
                 RAISE EXCEPTION 'Invalid finish.';
             END IF;
 
@@ -236,7 +227,7 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    -- LOCK USER INVENTORY
+    -- Prevent concurrent inventory RPC operations for the same user.
     PERFORM pg_catalog.pg_advisory_xact_lock(
         pg_catalog.hashtextextended(
             'magicbinder:inventory:' || v_user_id::TEXT,
@@ -244,11 +235,9 @@ BEGIN
         )
     );
 
-    -- DELETE CURRENT INVENTORY
     DELETE FROM public.inventory
     WHERE user_id = v_user_id;
 
-    -- INSERT NEW INVENTORY
     INSERT INTO public.inventory (
         user_id,
         card_id,
@@ -262,7 +251,6 @@ BEGIN
         finish.value::TEXT::NUMERIC::INTEGER
     FROM jsonb_each(p_inventory) AS card
     CROSS JOIN LATERAL jsonb_each(card.value) AS finish;
-
 END;
 $$;
 

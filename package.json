@@ -1,8 +1,8 @@
 {
   "name": "magicbinder",
+  "description": "A Magic: The Gathering card collection tracker.",
   "version": "0.1.0",
   "private": true,
-  "description": "A Magic: The Gathering card collection tracker.",
   "type": "module",
   "scripts": {
     "test": "vitest run",
