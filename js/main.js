@@ -3,11 +3,19 @@ import { loadCollectionForDisplay } from "./api.js";
 import { getCollectionStatistics } from "./statistics.js";
 import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
-import { replaceInventory } from "./inventory.js";
-import { exportJSON, importJSON, exportCSV } from "./transfer.js";
+import { exportJSON, exportCSV } from "./transfer.js";
 import { signIn, signOut, onAuthStateChange } from "./auth.js";
+import { fetchInventory, saveQuantity } from "./sync.js";
 
 import {
+  getQuantity,
+  updateQuantity,
+  setMemoryInventory,
+  clearMemoryInventory
+} from "./inventory.js";
+
+import {
+  configureInventoryControls,
   renderCollections,
   renderActiveCollection,
   renderCollectionStatus,
@@ -32,7 +40,6 @@ const resultsCount = document.getElementById("results-count");
 
 const exportJSONButton = document.getElementById("export-json");
 const importJSONButton = document.getElementById("import-json");
-const importFile = document.getElementById("import-file");
 const exportCSVButton = document.getElementById("export-csv");
 
 const authUser = document.getElementById("auth-user");
@@ -52,6 +59,13 @@ let activeCollection = null;
 let activeCards = [];
 let requestId = 0;
 let searchTimer;
+
+let activeUserId = null;
+let inventoryRequestId = 0;
+let inventoryReady = false;
+let inventoryLoading = false;
+let inventoryWriting = false;
+let catalogReady = false;
 
 async function handleSignIn() {
   authStatus.textContent = "";
@@ -82,6 +96,100 @@ async function handleSignOut() {
   }
 }
 
+function refreshInventory() {
+  const editable = inventoryReady && !inventoryWriting;
+
+  configureInventoryControls(editable, handleQuantityChange);
+  exportJSONButton.disabled = !editable;
+  exportCSVButton.disabled = !editable || !catalogReady;
+  importJSONButton.disabled = true;
+  clearCardCache();
+
+  updateCards();
+  updateStatistics();
+}
+
+async function handleQuantityChange(card, finish, change) {
+  if (!inventoryReady || inventoryWriting || !activeUserId) {
+    return;
+  }
+
+  const userId = activeUserId;
+  const generation = inventoryRequestId;
+  const quantity = getQuantity(card.id, finish) + change;
+
+  if (!card.finishes.includes(finish) || !Number.isInteger(quantity) ||
+      quantity < 0 || quantity > 2147483647) {
+    return;
+  }
+
+  inventoryWriting = true;
+  refreshInventory();
+  renderInventoryStatus("Saving inventory...");
+
+  try {
+    await saveQuantity(userId, card.id, finish, quantity);
+
+    if (generation !== inventoryRequestId || userId !== activeUserId) {
+      return;
+    }
+
+    updateQuantity(card, finish, change);
+    renderInventoryStatus("Inventory saved.");
+  } catch (error) {
+    if (generation === inventoryRequestId && userId === activeUserId) {
+      console.error(error);
+      renderInventoryStatus("Unable to confirm save. Reload before editing again.");
+      inventoryReady = false;
+    }
+  } finally {
+    if (generation === inventoryRequestId && userId === activeUserId) {
+      inventoryWriting = false;
+      refreshInventory();
+    }
+  }
+}
+
+async function loadUserInventory(userId, currentRequestId) {
+  try {
+    const inventory = await fetchInventory(userId);
+
+    if (
+      currentRequestId !== inventoryRequestId ||
+      userId !== activeUserId
+    ) {
+      return;
+    }
+
+    setMemoryInventory(inventory);
+
+    inventoryReady = true;
+
+    refreshInventory();
+
+    authStatus.textContent = "";
+  } catch (error) {
+    if (
+      currentRequestId !== inventoryRequestId ||
+      userId !== activeUserId
+    ) {
+      return;
+    }
+
+    console.error(error);
+
+    inventoryReady = false;
+    authStatus.textContent = "Unable to load your inventory.";
+  } finally {
+    if (
+      currentRequestId === inventoryRequestId &&
+      userId === activeUserId
+    ) {
+      inventoryLoading = false;
+    }
+  }
+}
+
 function handleAuthStateChange(event, session) {
   signInButton.disabled = false;
   signOutButton.disabled = false;
@@ -91,11 +199,51 @@ function handleAuthStateChange(event, session) {
     authUser.hidden = false;
     signInButton.hidden = true;
     signOutButton.hidden = false;
+
+    const userId = session.user.id;
+
+    if (
+      activeUserId === userId &&
+      (inventoryReady || inventoryLoading)
+    ) {
+      return;
+    }
+
+    activeUserId = userId;
+    inventoryWriting = false;
+    inventoryReady = false;
+    inventoryLoading = true;
+
+    const currentRequestId = ++inventoryRequestId;
+
+    clearMemoryInventory();
+    refreshInventory();
+
+    authStatus.textContent = "Loading your inventory...";
+
+    setTimeout(() => {
+      if (currentRequestId !== inventoryRequestId) {
+        return;
+      }
+
+      loadUserInventory(userId, currentRequestId);
+    }, 0);
   } else {
+    activeUserId = null;
+    inventoryWriting = false;
+    inventoryReady = false;
+    inventoryLoading = false;
+
+    inventoryRequestId++;
+
+    clearMemoryInventory();
+    refreshInventory();
+
     authUser.textContent = "";
     authUser.hidden = true;
     signInButton.hidden = false;
     signOutButton.hidden = true;
+    authStatus.textContent = "";
   }
 }
 
@@ -147,7 +295,8 @@ function setFiltersDisabled(disabled) {
   resetFiltersButton.disabled = disabled;
   sortBy.disabled = disabled;
   sortDirection.disabled = disabled || !sortBy.value;
-  exportCSVButton.disabled = disabled;
+  catalogReady = !disabled;
+  exportCSVButton.disabled = disabled || !inventoryReady || inventoryWriting;
 
   for (const filter of filterControls) {
     filter.disabled = disabled;
@@ -199,6 +348,9 @@ function handleInventoryUpdate() {
 }
 
 function handleExportJSON() {
+  if (!inventoryReady || inventoryWriting) {
+    return;
+  }
   try {
     exportJSON();
 
@@ -211,6 +363,9 @@ function handleExportJSON() {
 }
 
 function handleExportCSV() {
+  if (!inventoryReady || inventoryWriting || !catalogReady) {
+    return;
+  }
   try {
     exportCSV(activeCollection, activeCards);
 
@@ -219,50 +374,6 @@ function handleExportCSV() {
     console.error(error);
 
     renderInventoryStatus(error.message);
-  }
-}
-
-async function handleImportJSON() {
-  const file = importFile.files[0];
-
-  if (!file) {
-    return;
-  }
-
-  importJSONButton.disabled = true;
-
-  try {
-    const inventory = await importJSON(file);
-    const totalCards = Object.keys(inventory).length;
-
-    const confirmed = window.confirm(
-      `This backup contains ${totalCards} different cards.\n\n` +
-      "Importing it will replace your entire inventory " +
-      "across all collections.\n\n" +
-      "Do you want to continue?"
-    );
-
-    if (!confirmed) {
-      renderInventoryStatus("Import cancelled.");
-
-      return;
-    }
-
-    replaceInventory(inventory);
-
-    clearCardCache();
-
-    updateCards();
-    updateStatistics();
-
-    renderInventoryStatus("Inventory imported successfully.");
-  } catch (error) {
-    console.error(error);
-
-    renderInventoryStatus(error.message);
-  } finally {
-    importFile.value = "";
-    importJSONButton.disabled = false;
   }
 }
 
@@ -319,8 +430,6 @@ async function selectCollection(collection) {
 }
 
 function initialize() {
-  initializeAuth();
-
   setFiltersDisabled(true);
 
   renderCollections(COLLECTIONS, selectCollection);
@@ -352,11 +461,11 @@ function initialize() {
   exportJSONButton.addEventListener("click", handleExportJSON);
   exportCSVButton.addEventListener("click", handleExportCSV);
 
-  importJSONButton.addEventListener("click", () => {
-    importFile.click();
-  });
+  importJSONButton.disabled = true;
+  importJSONButton.title = "Remote import is not available yet.";
+  exportJSONButton.disabled = true;
 
-  importFile.addEventListener("change", handleImportJSON);
+  initializeAuth();
 
   if (COLLECTIONS.length > 0) {
     selectCollection(COLLECTIONS[0]);

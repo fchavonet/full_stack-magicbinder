@@ -1,4 +1,4 @@
-import { getQuantity, updateQuantity } from "./inventory.js";
+import { getQuantity } from "./inventory.js";
 
 const FINISH_LABELS = {
   nonfoil: "Non-Foil",
@@ -14,6 +14,16 @@ const RARITY_LABELS = {
   special: "Special",
   bonus: "Bonus"
 };
+
+let inventoryEditable = false;
+let onQuantityChange = null;
+
+export function configureInventoryControls(editable, callback = null) {
+  inventoryEditable = editable;
+  onQuantityChange = callback;
+
+  clearCardCache();
+}
 
 export function renderCollections(collections, onSelect) {
   const container = document.getElementById("collections");
@@ -89,6 +99,8 @@ function createQuantityControls(card) {
 
     const finishLabel = FINISH_LABELS[finish] || finish;
 
+    let pending = false;
+
     controls.dataset.finish = finish;
 
     label.textContent = finishLabel;
@@ -117,19 +129,37 @@ function createQuantityControls(card) {
       const currentQuantity = getQuantity(card.id, finish);
 
       quantity.value = currentQuantity;
-      decreaseButton.disabled = currentQuantity === 0;
+
+      decreaseButton.disabled =
+        !inventoryEditable ||
+        pending ||
+        currentQuantity === 0;
+
+      increaseButton.disabled =
+        !inventoryEditable ||
+        pending ||
+        currentQuantity >= 2147483647;
     }
 
-    function handleQuantityChange(change) {
-      try {
-        updateQuantity(card, finish, change);
-        updateControls();
+    async function handleQuantityChange(change) {
+      if (!inventoryEditable || !onQuantityChange || pending) {
+        return;
+      }
 
-        document.dispatchEvent(new CustomEvent("inventory-updated"));
+      pending = true;
+
+      updateControls();
+
+      try {
+        await onQuantityChange(card, finish, change);
       } catch (error) {
         console.error("Unable to update inventory.", error);
 
-        alert(error.message);
+        renderInventoryStatus("Unable to update inventory.");
+      } finally {
+        pending = false;
+
+        updateControls();
       }
     }
 

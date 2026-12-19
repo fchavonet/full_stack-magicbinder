@@ -5,7 +5,6 @@ import {
   getInventory,
   getQuantity,
   isObject,
-  checkStorage,
   validateInventory
 } from "./inventory.js";
 
@@ -133,7 +132,6 @@ function escapeCSV(value) {
 }
 
 export function exportCSV(collection, cards) {
-  checkStorage();
 
   const rows = [
     [

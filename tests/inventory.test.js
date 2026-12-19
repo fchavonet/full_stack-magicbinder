@@ -127,24 +127,16 @@ describe("inventory", () => {
     expect(inventory.getDuplicates(card.id)).toBe(0);
   });
 
-  it("persists inventory changes to localStorage", () => {
+  it("does not write to localStorage", () => {
     inventory.updateQuantity(card, "nonfoil", 2);
-
-    expect(JSON.parse(storage.get(STORAGE_KEY))).toEqual({
-      [card.id]: {
-        nonfoil: 2
-      }
-    });
+    expect(localStorage.setItem).not.toHaveBeenCalled();
   });
 
-  it("restores a previously saved inventory", async () => {
-    inventory.updateQuantity(card, "foil", 3);
-
-    vi.resetModules();
-
-    const restoredInventory = await import("../js/inventory.js");
-
-    expect(restoredInventory.getQuantity(card.id, "foil")).toBe(3);
+  it("reads legacy inventory without loading it into memory", () => {
+    const legacy = { [card.id]: { foil: 3 } };
+    storage.set(STORAGE_KEY, JSON.stringify(legacy));
+    expect(inventory.getLocalInventory()).toEqual(legacy);
+    expect(inventory.getInventory()).toEqual({});
   });
 
   it("returns an independent copy of the inventory", () => {
@@ -184,32 +176,19 @@ describe("inventory", () => {
     expect(inventory.getQuantity(card.id)).toBe(1);
   });
 
-  it("prevents overwriting changes made in another tab", () => {
-    storage.set(STORAGE_KEY, JSON.stringify({
-      [card.id]: {
-        foil: 5
-      }
-    }));
-
-    expect(() => {
-      inventory.updateQuantity(card, "nonfoil", 1);
-    }).toThrow("Inventory changed in another tab");
-
-    expect(inventory.getQuantity(card.id)).toBe(0);
+  it("clears memory without deleting legacy storage", () => {
+    const legacy = { [card.id]: { foil: 5 } };
+    storage.set(STORAGE_KEY, JSON.stringify(legacy));
+    inventory.setMemoryInventory(legacy);
+    inventory.clearMemoryInventory();
+    expect(inventory.getInventory()).toEqual({});
+    expect(inventory.getLocalInventory()).toEqual(legacy);
   });
 
-  it("rolls back changes when saving fails", () => {
-    inventory.updateQuantity(card, "nonfoil", 1);
-
-    localStorage.setItem.mockImplementation(() => {
-      throw new Error("Storage unavailable.");
-    });
-
-    expect(() => {
-      inventory.updateQuantity(card, "nonfoil", 1);
-    }).toThrow("Storage unavailable.");
-
-    expect(inventory.getQuantity(card.id)).toBe(1);
+  it("rejects quantities exceeding the database limit", () => {
+    expect(() => inventory.validateInventory({
+      [card.id]: { foil: 2147483648 }
+    })).toThrow("Invalid card quantity");
   });
 });
 

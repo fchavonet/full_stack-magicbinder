@@ -9,8 +9,7 @@ const VALID_FINISHES = [
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-let snapshot;
-let inventory = loadInventory();
+let inventory = {};
 
 export function isObject(value) {
   return value !== null &&
@@ -41,57 +40,15 @@ export function validateInventory(data) {
         throw new Error(`Invalid finish: ${finish}`);
       }
 
-      if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      if (
+        !Number.isInteger(quantity) ||
+        quantity <= 0 ||
+        quantity > 2147483647
+      ) {
         throw new Error("Invalid card quantity.");
       }
     }
   }
-}
-
-function loadInventory() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-
-    let data = {};
-
-    if (raw !== null) {
-      data = JSON.parse(raw);
-
-      validateInventory(data);
-    }
-
-    snapshot = raw;
-
-    return data;
-  } catch (error) {
-    console.error("Unable to load inventory.", error);
-
-    return {};
-  }
-}
-
-export function checkStorage() {
-  if (snapshot === undefined) {
-    throw new Error(
-      "Unable to read the saved inventory. Changes are blocked."
-    );
-  }
-
-  if (localStorage.getItem(STORAGE_KEY) !== snapshot) {
-    throw new Error(
-      "Inventory changed in another tab. Reload before continuing."
-    );
-  }
-}
-
-function saveInventory(data = inventory) {
-  checkStorage();
-
-  const raw = JSON.stringify(data);
-
-  localStorage.setItem(STORAGE_KEY, raw);
-
-  snapshot = raw;
 }
 
 export function getQuantity(cardId, finish = null) {
@@ -135,12 +92,14 @@ export function updateQuantity(card, finish, change) {
     throw new Error(`Invalid finish: ${finish}`);
   }
 
-  const previous = inventory[card.id];
-  const finishes = { ...previous };
-
+  const finishes = { ...inventory[card.id] };
   const quantity = (finishes[finish] || 0) + change;
 
-  if (!Number.isSafeInteger(quantity) || quantity < 0) {
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 0 ||
+    quantity > 2147483647
+  ) {
     return;
   }
 
@@ -155,18 +114,6 @@ export function updateQuantity(card, finish, change) {
   } else {
     inventory[card.id] = finishes;
   }
-
-  try {
-    saveInventory();
-  } catch (error) {
-    if (previous) {
-      inventory[card.id] = previous;
-    } else {
-      delete inventory[card.id];
-    }
-
-    throw error;
-  }
 }
 
 export function getInventory() {
@@ -174,13 +121,7 @@ export function getInventory() {
 }
 
 export function replaceInventory(data) {
-  validateInventory(data);
-
-  const replacement = structuredClone(data);
-
-  saveInventory(replacement);
-
-  inventory = replacement;
+  setMemoryInventory(data);
 }
 
 export function setMemoryInventory(data) {

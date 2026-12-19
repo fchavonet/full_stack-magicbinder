@@ -27,7 +27,7 @@ vi.mock("../js/inventory.js", async () => {
     ...actual,
     getInventory: vi.fn(),
     getQuantity: vi.fn(),
-    checkStorage: vi.fn()
+
   };
 });
 
