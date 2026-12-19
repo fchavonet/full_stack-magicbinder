@@ -43,3 +43,56 @@ export async function fetchInventory(userId) {
 
   return inventory;
 }
+
+export async function saveQuantity(userId, cardId, finish, quantity) {
+  if (!userId) {
+    throw new Error("Authentication required.");
+  }
+
+  validateInventory({
+    [cardId]: {
+      [finish]: 1
+    }
+  });
+
+  if (
+    !Number.isInteger(quantity) ||
+    quantity < 0 ||
+    quantity > 2147483647
+  ) {
+    throw new Error("Invalid card quantity.");
+  }
+
+  if (quantity === 0) {
+    const { error } = await supabase
+      .from("inventory")
+      .delete()
+      .eq("user_id", userId)
+      .eq("card_id", cardId)
+      .eq("finish", finish);
+
+    if (error) {
+      throw error;
+    }
+
+    return;
+  }
+
+  const { error } = await supabase
+    .from("inventory")
+    .upsert(
+      {
+        user_id: userId,
+        card_id: cardId,
+        finish,
+        quantity
+      },
+      {
+        onConflict: "user_id,card_id,finish"
+      }
+    );
+
+  if (error) {
+    throw error;
+  }
+}
