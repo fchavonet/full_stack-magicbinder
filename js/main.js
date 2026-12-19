@@ -11,6 +11,7 @@ import {
   renderActiveCollection,
   renderCollectionStatus,
   renderCards,
+  clearCardCache,
   renderStatistics,
   renderResultsCount,
   renderFilters,
@@ -44,6 +45,19 @@ const filterControls = [
 let activeCollection = null;
 let activeCards = [];
 let requestId = 0;
+let searchTimer;
+
+function handleSearch() {
+  clearTimeout(searchTimer);
+
+  if (!searchInput.value.trim()) {
+    updateCards();
+
+    return;
+  }
+
+  searchTimer = setTimeout(updateCards, 200);
+}
 
 function getActiveFilters() {
   return {
@@ -56,6 +70,8 @@ function getActiveFilters() {
 }
 
 function resetFilters() {
+  clearTimeout(searchTimer);
+
   searchInput.value = "";
 
   for (const filter of filterControls) {
@@ -86,6 +102,8 @@ function updateStatistics() {
 }
 
 function updateCards() {
+  clearTimeout(searchTimer);
+
   const filters = getActiveFilters();
 
   const searchedCards = searchCards(
@@ -171,6 +189,8 @@ async function handleImportJSON() {
 
     replaceInventory(inventory);
 
+    clearCardCache();
+
     updateCards();
     updateStatistics();
 
@@ -243,7 +263,7 @@ function initialize() {
     handleInventoryUpdate
   );
 
-  searchInput.addEventListener("input", updateCards);
+  searchInput.addEventListener("input", handleSearch);
 
   for (const filter of filterControls) {
     filter.addEventListener("change", updateCards);

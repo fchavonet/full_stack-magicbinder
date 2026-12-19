@@ -214,15 +214,61 @@ function createCardElement(card) {
   return item;
 }
 
-export function renderCards(cards) {
-  const container = document.getElementById("cards");
-  const fragment = document.createDocumentFragment();
+let cardElements = new WeakMap();
 
-  for (const card of cards) {
-    fragment.appendChild(createCardElement(card));
+export function clearCardCache() {
+  cardElements = new WeakMap();
+}
+
+function getCardElement(card) {
+  if (!cardElements.has(card)) {
+    cardElements.set(card, createCardElement(card));
   }
 
-  container.replaceChildren(fragment);
+  return cardElements.get(card);
+}
+
+export function renderCards(cards) {
+  const container = document.getElementById("cards");
+  const items = cards.map(getCardElement);
+
+  if (!container.childElementCount) {
+    const fragment = document.createDocumentFragment();
+
+    for (const item of items) {
+      fragment.appendChild(item);
+    }
+
+    container.appendChild(fragment);
+
+    return;
+  }
+
+  const visible = new Set(items);
+  const focused = document.activeElement;
+
+  for (const item of Array.from(container.children)) {
+    if (!visible.has(item)) {
+      item.remove();
+    }
+  }
+
+  let cursor = container.firstElementChild;
+
+  for (const item of items) {
+    if (item === cursor) {
+      cursor = cursor.nextElementSibling;
+    } else {
+      container.insertBefore(item, cursor);
+    }
+  }
+
+  if (
+    container.contains(focused) &&
+    document.activeElement !== focused
+  ) {
+    focused.focus({ preventScroll: true });
+  }
 }
 
 export function renderStatistics(statistics) {
