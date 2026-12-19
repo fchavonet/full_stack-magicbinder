@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Tests
+coverage/
+.vitest/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
