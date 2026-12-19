@@ -94,3 +94,22 @@ export function updateQuantity(card, finish, change) {
     throw error;
   }
 }
+
+export function getInventory() {
+  return structuredClone(inventory);
+}
+
+export function replaceInventory(data) {
+  const replacement = structuredClone(data);
+
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify(replacement)
+  );
+
+  for (const cardId of Object.keys(inventory)) {
+    delete inventory[cardId];
+  }
+
+  Object.assign(inventory, replacement);
+}

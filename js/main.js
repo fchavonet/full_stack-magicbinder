@@ -3,6 +3,8 @@ import { getCollectionCards } from "./api.js";
 import { getCollectionStatistics } from "./statistics.js";
 import { searchCards, filterCards } from "./filters.js";
 import { sortCards } from "./sort.js";
+import { replaceInventory } from "./inventory.js";
+import { exportJSON, importJSON, exportCSV } from "./transfer.js";
 
 import {
   renderCollections,
@@ -11,7 +13,8 @@ import {
   renderCards,
   renderStatistics,
   renderResultsCount,
-  renderFilters
+  renderFilters,
+  renderInventoryStatus
 } from "./render.js";
 
 const searchInput = document.getElementById("search");
@@ -23,6 +26,12 @@ const colorFilter = document.getElementById("color-filter");
 const sortBy = document.getElementById("sort-by");
 const sortDirection = document.getElementById("sort-direction");
 const resetFiltersButton = document.getElementById("reset-filters");
+const resultsCount = document.getElementById("results-count");
+
+const exportJSONButton = document.getElementById("export-json");
+const importJSONButton = document.getElementById("import-json");
+const importFile = document.getElementById("import-file");
+const exportCSVButton = document.getElementById("export-csv");
 
 const filterControls = [
   ownershipFilter,
@@ -35,12 +44,6 @@ const filterControls = [
 let activeCollection = null;
 let activeCards = [];
 let requestId = 0;
-
-function updateStatistics() {
-  const statistics = getCollectionStatistics(activeCards);
-
-  renderStatistics(statistics);
-}
 
 function getActiveFilters() {
   return {
@@ -69,10 +72,17 @@ function setFiltersDisabled(disabled) {
   resetFiltersButton.disabled = disabled;
   sortBy.disabled = disabled;
   sortDirection.disabled = disabled || !sortBy.value;
+  exportCSVButton.disabled = disabled;
 
   for (const filter of filterControls) {
     filter.disabled = disabled;
   }
+}
+
+function updateStatistics() {
+  const statistics = getCollectionStatistics(activeCards);
+
+  renderStatistics(statistics);
 }
 
 function updateCards() {
@@ -111,6 +121,69 @@ function handleInventoryUpdate() {
   }
 }
 
+function handleExportJSON() {
+  try {
+    exportJSON();
+
+    renderInventoryStatus("JSON download started.");
+  } catch (error) {
+    console.error(error);
+
+    renderInventoryStatus("Unable to export inventory.");
+  }
+}
+
+function handleExportCSV() {
+  try {
+    exportCSV(activeCollection, activeCards);
+
+    renderInventoryStatus("CSV download started.");
+  } catch (error) {
+    console.error(error);
+
+    renderInventoryStatus(error.message);
+  }
+}
+
+async function handleImportJSON() {
+  const file = importFile.files[0];
+
+  if (!file) {
+    return;
+  }
+
+  try {
+    const inventory = await importJSON(file);
+    const totalCards = Object.keys(inventory).length;
+
+    const confirmed = window.confirm(
+      `This backup contains ${totalCards} different cards.\n\n` +
+      "Importing it will replace your entire inventory " +
+      "across all collections.\n\n" +
+      "Do you want to continue?"
+    );
+
+    if (!confirmed) {
+      renderInventoryStatus("Import cancelled.");
+
+      return;
+    }
+
+    replaceInventory(inventory);
+
+    updateCards();
+    updateStatistics();
+
+    renderInventoryStatus("Inventory imported successfully.");
+  } catch (error) {
+    console.error(error);
+
+    renderInventoryStatus(error.message);
+  } finally {
+    importFile.value = "";
+  }
+}
+
 async function selectCollection(collection) {
   const currentRequestId = ++requestId;
 
@@ -122,15 +195,16 @@ async function selectCollection(collection) {
 
   renderActiveCollection(activeCollection);
   renderCollectionStatus("Loading cards...");
+  renderInventoryStatus("");
   renderCards(activeCards);
   renderFilters(activeCards);
 
   updateStatistics();
 
-  document.getElementById("results-count").textContent = "";
+  resultsCount.textContent = "";
 
   try {
-    const cards = await getCollectionCards(activeCollection);
+    const cards = await getCollectionCards(collection);
 
     if (currentRequestId !== requestId) {
       return;
@@ -182,6 +256,16 @@ function initialize() {
     resetFilters();
     updateCards();
   });
+
+  exportJSONButton.addEventListener("click", handleExportJSON);
+
+  exportCSVButton.addEventListener("click", handleExportCSV);
+
+  importJSONButton.addEventListener("click", () => {
+    importFile.click();
+  });
+
+  importFile.addEventListener("change", handleImportJSON);
 
   if (COLLECTIONS.length > 0) {
     selectCollection(COLLECTIONS[0]);

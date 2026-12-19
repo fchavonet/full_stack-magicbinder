@@ -352,3 +352,7 @@ export function renderFilters(cards) {
     sortedFinishes
   );
 }
+
+export function renderInventoryStatus(message) {
+  document.getElementById("inventory-status").textContent = message;
+}
